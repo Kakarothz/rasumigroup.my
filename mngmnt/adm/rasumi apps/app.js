@@ -2467,7 +2467,7 @@
       _nt.seen = seen;
       _nt.items = d.items; _nt.unread = d.unread || 0; _nt.p1 = d.open_p1 || 0;
       updateAlertBadge();
-      if (RS.route === 'r-alerts') { var el = document.getElementById('r-nt-page'); if (el) el.innerHTML = _ntRows(30, true); }
+      if (RS.route === 'r-alerts') { var el = document.getElementById('r-nt-page'); if (el) _llSet(el, _ntRows(30, true)); }
     }).catch(function () { });
   }
 
@@ -2545,13 +2545,15 @@
     }).catch(function () { rToast('Could not change the WhatsApp setting', 'error', 4000); });
   };
 
+  function _llSet(el, html) { if (window.LiveList) LiveList.render(el, html); else el.innerHTML = html; }
+
   function _ntRows(max, big) {
     if (!_nt.items.length) return '<div style="padding:10px;text-align:center;font-size:11px;color:var(--text-muted)">No open notifications</div>';
     return _nt.items.slice(0, max).map(function (it) {
       var col = _ntCol(it.severity);
       var ic = _NT_ICON[it.category] || 'fa-bell';
       var unread = !it.read_at;
-      return '<div data-nt="' + it.id + '" onclick="window._rNtRead(' + it.id + ')" ondblclick="window._rNtResolve(' + it.id + ')" title="Double-click to dismiss" style="user-select:none;cursor:default;overflow:hidden;padding:6px 10px;border-bottom:1px solid var(--glass-border);display:flex;gap:8px;align-items:flex-start;' +
+      return '<div data-nt="' + it.id + '" data-key="nt' + it.id + '" onclick="window._rNtRead(' + it.id + ')" ondblclick="window._rNtResolve(' + it.id + ')" title="Double-click to dismiss" style="user-select:none;cursor:default;overflow:hidden;padding:6px 10px;border-bottom:1px solid var(--glass-border);display:flex;gap:8px;align-items:flex-start;' +
         (unread ? 'background:rgba(239,68,68,.06);border-left:3px solid ' + col : 'border-left:3px solid transparent') + '">' +
         '<i class="fa-solid ' + ic + '" style="color:' + col + ';margin-top:2px;font-size:11px;flex-shrink:0"></i>' +
         '<div style="flex:1;min-width:0">' +
@@ -2656,7 +2658,7 @@
       var col = isCrit ? 'var(--rc-red,#ef4444)' : 'var(--rc-warn,#f59e0b)';
       var icon = isCrit ? 'fa-circle-exclamation' : 'fa-triangle-exclamation';
       html +=
-        '<div data-sys="' + esc(a.machine + '|' + a.lvl) + '" ondblclick="window._rSysDismiss(this.getAttribute(\'data-sys\'))" title="Double-click to dismiss" style="user-select:none;overflow:hidden;padding:4px 10px;border-bottom:1px solid var(--glass-border);display:flex;align-items:center;gap:7px">' +
+        '<div data-sys="' + esc(a.machine + '|' + a.lvl) + '" data-key="sys' + esc(a.machine + '|' + a.lvl) + '" ondblclick="window._rSysDismiss(this.getAttribute(\'data-sys\'))" title="Double-click to dismiss" style="user-select:none;overflow:hidden;padding:4px 10px;border-bottom:1px solid var(--glass-border);display:flex;align-items:center;gap:7px">' +
         '<i class="fa-solid ' + icon + '" style="color:' + col + ';flex-shrink:0;font-size:11px"></i>' +
         '<div style="flex:1;min-width:0">' +
         '<div style="font-size:10px;color:' + col + ';font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
@@ -2670,7 +2672,7 @@
         '<div style="font-size:9px;color:var(--text-muted);opacity:0.55;flex-shrink:0">' + _fmtTime(a.ts) + '</div>' +
         '</div>';
     }
-    list.innerHTML = html;
+    _llSet(list, html);   // new alerts slide in, gone ones slide out (live_list.js)
   }
 
   function updateAlertBadge() {

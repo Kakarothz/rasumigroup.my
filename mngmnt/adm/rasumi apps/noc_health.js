@@ -41,7 +41,7 @@
       h += '<div class="nh-sec"><div class="nh-sec-t">' + ico('ui/warning') + ' Open issues <span>' + alerts.length + '</span></div><div class="nh-alerts">' +
         alerts.map(function (a) {
           var why = hint(a);
-          return '<div class="nh-al nh-' + esc(a.severity) + '"><b>' + esc(a.severity).toUpperCase() + '</b><div><div class="nh-al-t">' + esc(a.title) + '</div>' +
+          return '<div class="nh-al nh-' + esc(a.severity) + '" data-key="al' + esc(a.id || a.key || a.title) + '"><b>' + esc(a.severity).toUpperCase() + '</b><div><div class="nh-al-t">' + esc(a.title) + '</div>' +
             '<div class="nh-al-b">' + esc(tidy(a.body)) + '</div>' +
             (why ? '<div class="nh-al-why">' + esc(why) + '</div>' : '') +
             (a.action ? '<div class="nh-al-a">Fix: ' + esc(a.action) + '</div>' : '') + '</div>' +
@@ -61,14 +61,16 @@
       h += '<div class="nh-sec"><div class="nh-sec-t">' + esc(g) + ' <span>' + list.length + '</span></div><div class="nh-grid">' +
         list.map(function (c) {
           var s = ST[c.status] || ST.ok;
-          return '<div class="nh-card ' + s[1] + '" title="' + esc(c.action || '') + '">' +
+          return '<div class="nh-card ' + s[1] + '" data-key="c' + esc(c.key) + '" title="' + esc(c.action || '') + '">' +
             '<div class="nh-card-h">' + ico(c.icon || 'admin/node_health') + '<div class="nh-card-l">' + esc(c.label) + '</div><span class="nh-dot ' + s[1] + '">' + s[0] + '</span></div>' +
             '<div class="nh-card-d">' + esc(c.detail || '') + '</div>' +
             '<div class="nh-card-f"><span>Last OK: ' + ago(c.last_ok) + '</span>' + (c.status !== 'ok' && c.action ? '<span class="nh-fix">' + esc(c.action) + '</span>' : '') + '</div></div>';
         }).join('') + '</div></div>';
     });
     h += '<div class="nh-foot">Checked automatically every 5–10 minutes; problems are sent to Alerts and WhatsApp and clear themselves when fixed.</div></div>';
+    var snapL = window.LiveList && v.querySelector('#nh-root') ? LiveList.snap(v) : null;   // same page refreshed: animate changes
     v.innerHTML = h;
+    if (snapL) LiveList.apply(v, snapL);
     var b = document.getElementById('nh-refresh'); if (b) b.onclick = recheck;
     v.querySelectorAll('.nh-res').forEach(function (btn) { btn.onclick = function () { resolve(btn); }; });
     v.querySelectorAll('.nh-sync').forEach(function (btn) { btn.onclick = function () { syncNow(btn.getAttribute('data-b'), btn); }; });
@@ -103,7 +105,7 @@
     if (q.length) {
       h += '<div class="nh-sync-list">' + q.map(function (r) {
         var s = SYNC_ST[r.status] || [r.status, ''];
-        return '<div class="nh-sync-row"><b>' + esc(r.branch) + '</b><span class="nh-dot ' + s[1] + '">' + esc(s[0]) + '</span>' +
+        return '<div class="nh-sync-row" data-key="rq' + esc(r.id) + '"><b>' + esc(r.branch) + '</b><span class="nh-dot ' + s[1] + '">' + esc(s[0]) + '</span>' +
           '<span class="nh-sync-m">' + esc(r.summary || (r.errors && r.errors[0]) || '') + (r.picked_by ? ' · ' + esc(r.picked_by) : '') + '</span>' +
           '<span class="nh-al-w">' + ago(r.done_at || r.requested_at) + '</span></div>';
       }).join('') + '</div>';

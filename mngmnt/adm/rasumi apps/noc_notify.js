@@ -159,7 +159,7 @@
       '<input id="nn-q" class="nn-sel" style="flex:1" placeholder="Search title, person, type…" value="' + esc(logFilter.q) + '"><span class="nn-muted">' + rows.length + ' of ' + (data.log || []).length + '</span></div>' +
       '<table class="nn-t nn-log"><thead><tr><th style="width:110px">When</th><th style="width:150px">Type</th><th>Title</th><th style="width:150px">To</th><th style="width:80px">WhatsApp</th><th style="width:90px">E-mail</th></tr></thead><tbody>' +
       (rows.map(function (r) {
-        return '<tr><td class="nn-muted">' + when(r.at) + '</td><td>' + esc(KIND_NAME[r.kind] || r.kind) + '</td><td>' + esc(r.title) + (r.branch ? ' <span class="nn-muted">· ' + esc(r.branch) + '</span>' : '') + '</td>' +
+        return '<tr data-key="log' + esc(r.id) + '"><td class="nn-muted">' + when(r.at) + '</td><td>' + esc(KIND_NAME[r.kind] || r.kind) + '</td><td>' + esc(r.title) + (r.branch ? ' <span class="nn-muted">· ' + esc(r.branch) + '</span>' : '') + '</td>' +
           '<td class="nn-muted">' + esc(r.to || '-') + '</td><td>' + wa(r) + '</td><td>' + em(r) + '</td></tr>';
       }).join('') || '<tr><td colspan="6" class="nn-muted" style="text-align:center;padding:18px">Nothing here.</td></tr>') + '</tbody></table>';
   }
@@ -168,7 +168,10 @@
     var box = document.getElementById('nn-body'); if (!box) return;
     if (!data) { box.innerHTML = '<div class="r-loading"><span class="r-spin"></span> Loading…</div>'; return; }
     document.querySelectorAll('#nn .nn-tab').forEach(function (t) { t.classList.toggle('on', t.getAttribute('data-tab') === tab); });
+    var snapL = window.LiveList && box.getAttribute('data-ll-tab') === tab ? LiveList.snap(box) : null;
     box.innerHTML = tab === 'ch' ? paneChannels() : tab === 'rc' ? paneRecipients() : tab === 'qh' ? paneRules() : paneLog();
+    box.setAttribute('data-ll-tab', tab);
+    if (snapL) LiveList.apply(box, snapL);
     var dirty = JSON.stringify(draft) !== JSON.stringify(base());
     var sv = document.getElementById('nn-save'); if (sv) sv.disabled = !dirty;
     var hint = document.getElementById('nn-hint'); if (hint) hint.textContent = dirty ? 'Unsaved changes' : 'Changes apply to the next alert.';
