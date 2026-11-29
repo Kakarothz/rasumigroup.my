@@ -1,0 +1,9 @@
+# secrets: never in Git (and should not be in the web folder either)
+.env
+*.env
+*firebase-adminsdk*.json
+*.pem
+*.key
+# local / generated
+*.log
+node_modules/

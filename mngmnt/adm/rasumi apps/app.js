@@ -6761,7 +6761,7 @@
   // who has the Tender app, the audit trail of portal actions and the integrations status. RPCs: etender_admin_data /
   // etender_admin_action (Admin Console Super Admin only).
   var _etTab = 'sources';
-  try { var _etSaved = localStorage.getItem('rs_et_tab'); if (['sources', 'runs', 'profile', 'users', 'audit', 'integ'].indexOf(_etSaved) !== -1) _etTab = _etSaved; } catch (e) { }
+  try { var _etSaved = localStorage.getItem('rs_et_tab'); if (['sources', 'runs', 'profile', 'docs', 'users', 'audit', 'integ'].indexOf(_etSaved) !== -1) _etTab = _etSaved; } catch (e) { }
   var _etData = null;
   function _etDt(ts) { return ts ? esc(_fmtDate(ts)) + ' ' + esc(_fmtTime(ts)) : '—'; }
   function _etAgo(ts) { if (!ts) return 'never'; var m = Math.round((Date.now() - new Date(ts)) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; if (m < 1440) return Math.round(m / 60) + ' h ago'; return Math.round(m / 1440) + ' d ago'; }
@@ -6769,7 +6769,7 @@
 
   function renderEtender() {
     var view = $r('r-view-area'); if (!view) return;
-    var tabs = [['sources', 'Sources'], ['runs', 'Scan Runs'], ['profile', 'Company Profile'], ['users', 'Users & Access'], ['audit', 'Audit Trail'], ['integ', 'Integrations']];
+    var tabs = [['sources', 'Sources'], ['runs', 'Scan Runs'], ['profile', 'Company Profile'], ['docs', 'Company Documents'], ['users', 'Users & Access'], ['audit', 'Audit Trail'], ['integ', 'Integrations']];
     view.innerHTML = '<div class="r-tab-bar" id="r-et-tabs">' +
       tabs.map(function (t) { return '<div class="r-tab" id="rettab-' + t[0] + '" onclick="rEtTab(\'' + t[0] + '\')">' + t[1] + '</div>'; }).join('') +
       '<div style="margin-left:auto;display:flex;gap:6px;align-items:center"><button class="r-btn-sm" onclick="rEtScan()" id="r-et-scan"><i class="fa-solid fa-satellite-dish"></i> Scan now</button>' +
@@ -6801,11 +6801,12 @@
   }
   window.rEtTab = function (t) {
     _etTab = t; try { localStorage.setItem('rs_et_tab', t); } catch (e) { }
-    ['sources', 'runs', 'profile', 'users', 'audit', 'integ'].forEach(function (k) { var el = $r('rettab-' + k); if (el) el.classList.toggle('active', k === t); });
+    ['sources', 'runs', 'profile', 'docs', 'users', 'audit', 'integ'].forEach(function (k) { var el = $r('rettab-' + k); if (el) el.classList.toggle('active', k === t); });
     var b = $r('r-et-body'); if (!b || !_etData) return;
     if (t === 'sources') return _etSources(b);
     if (t === 'runs') return _etRuns(b);
     if (t === 'profile') return _etProfile(b);
+    if (t === 'docs') return _etDocs(b);
     if (t === 'users') return _etUsers(b);
     if (t === 'audit') return _etAudit(b);
     return _etInteg(b);
@@ -6872,6 +6873,47 @@
       if (res.error) { rToast('Save failed: ' + res.error.message, 'error'); return; }
       rToast('Company profile saved', 'success'); window.rEtLoad();
     });
+  };
+  // Company documents (MOF / SSM / Bumiputera / licences) with expiry: alerts at 60 / 30 / 7 days and on the day,
+  // and the portal's eligibility check fails a requirement whose certificate has expired.
+  var _ET_DT = [['MOF', 'MOF registration (Kementerian Kewangan)'], ['SSM', 'SSM company registration'], ['BUMI', 'Bumiputera status certificate'], ['GDP', 'Poison licence / GDP'],
+    ['CIDB', 'CIDB / SPKK'], ['NPRA', 'NPRA / PBKD product registration'], ['SST', 'SST registration'], ['OTHER', 'Other']];
+  function _etDocs(b) {
+    var docs = _etData.company_docs || [];
+    var st = function (d) { var n = d.days_left; if (n == null) return _etB('r-badge-muted', 'No expiry'); if (n < 0) return _etB('r-badge-err', 'Expired ' + (-n) + ' d ago'); if (n <= 30) return _etB('r-badge-err', n + ' days left'); if (n <= 60) return _etB('r-badge-warn', n + ' days left'); return _etB('r-badge-ok', n + ' days left'); };
+    var h = '<div class="r-panel"><div class="r-panel-hdr"><h3><i class="fa-solid fa-folder-open"></i> Company documents</h3></div>' +
+      '<div class="r-info-box"><i class="fa-solid fa-circle-info"></i><div>Reminders go to every Tender user (in-app, e-mail, WhatsApp) at 60, 30 and 7 days before expiry and on the day. In the e-Tender portal a tender that needs an expired certificate shows <b>NOT ELIGIBLE</b>.</div></div>' +
+      '<div class="r-table-wrap"><table class="r-table"><thead><tr><th>Type</th><th>Document</th><th>Ref no</th><th>Issued</th><th>Expires</th><th>Status</th><th>Note</th><th></th></tr></thead><tbody>';
+    docs.forEach(function (d) {
+      h += '<tr><td>' + esc(d.doc_type) + '</td><td><strong>' + esc(d.title) + '</strong></td><td>' + esc(d.ref_no || '—') + '</td><td>' + (d.issued ? esc(_fmtDate(d.issued)) : '—') + '</td><td>' + (d.expires ? esc(_fmtDate(d.expires)) : '—') + '</td><td>' + st(d) + '</td><td style="font-size:11px">' + esc(d.note || '') + '</td>' +
+        '<td style="white-space:nowrap"><button class="r-ico-btn" title="Edit" onclick="rEtDocEdit(' + d.id + ')"><i class="fa-solid fa-pen"></i></button> <button class="r-ico-btn" title="Delete" style="color:#f87171" onclick="rEtDocDel(' + d.id + ')"><i class="fa-solid fa-trash"></i></button></td></tr>';
+    });
+    if (!docs.length) h += '<tr><td colspan="8" class="r-empty">No document yet — add the MOF, SSM and licence certificates below.</td></tr>';
+    h += '</tbody></table></div></div><div class="r-panel" id="et-doc-form"></div>';
+    b.innerHTML = h; window.rEtDocEdit(0);
+  }
+  window.rEtDocEdit = function (id) {
+    var d = (_etData.company_docs || []).filter(function (x) { return x.id === id; })[0] || {};
+    var f = $r('et-doc-form'); if (!f) return;
+    var inp = function (k, l, type, v) { return '<div><div style="font-size:11px;opacity:.75;margin-bottom:4px">' + l + '</div><input class="r-filter-input" id="et-d-' + k + '" type="' + type + '" value="' + esc(v == null ? '' : v) + '" style="width:100%;box-sizing:border-box"></div>'; };
+    f.innerHTML = '<div class="r-panel-hdr"><h3><i class="fa-solid fa-' + (d.id ? 'pen' : 'plus') + '"></i> ' + (d.id ? 'Edit document' : 'Add document') + '</h3></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;padding:6px 2px">' +
+      '<div><div style="font-size:11px;opacity:.75;margin-bottom:4px">Type</div><select class="r-filter-input" id="et-d-type" style="width:100%">' + _ET_DT.map(function (t) { return '<option value="' + t[0] + '"' + (d.doc_type === t[0] ? ' selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') + '</select></div>' +
+      inp('title', 'Document name', 'text', d.title) + inp('ref', 'Reference / certificate no', 'text', d.ref_no) + inp('issued', 'Issued', 'date', d.issued) + inp('expires', 'Expires', 'date', d.expires) + inp('note', 'Note', 'text', d.note) +
+      '</div><div style="padding:8px 2px;display:flex;gap:8px"><button class="r-btn-sm" style="background:rgba(52,211,153,.2)" onclick="rEtDocSave(' + (d.id || 0) + ')"><i class="fa-solid fa-floppy-disk"></i> Save</button>' + (d.id ? '<button class="r-btn-sm" onclick="rEtDocEdit(0)">Cancel</button>' : '') + '</div>';
+  };
+  window.rEtDocSave = function (id) {
+    var v = function (k) { var e = $r('et-d-' + k); return e ? e.value.trim() : ''; };
+    var data = { id: id || '', doc_type: v('type'), title: v('title'), ref_no: v('ref'), issued: v('issued'), expires: v('expires'), note: v('note') };
+    if (!data.title) { rToast('Enter the document name', 'error'); return; }
+    RS.supa.rpc('etender_admin_action', { p_action: 'DOC_SAVE', p_data: data }).then(function (res) {
+      if (res.error || (res.data && res.data.ok === false)) { rToast('Save failed: ' + ((res.error && res.error.message) || res.data.error), 'error'); return; }
+      rToast('Document saved', 'success'); window.rEtLoad();
+    });
+  };
+  window.rEtDocDel = function (id) {
+    if (!confirm('Delete this document?')) return;
+    RS.supa.rpc('etender_admin_action', { p_action: 'DOC_DEL', p_data: { id: id } }).then(function (res) { if (res.error) { rToast(res.error.message, 'error'); return; } rToast('Document deleted', 'success'); window.rEtLoad(); });
   };
   function _etUsers(b) {
     var h = '<div class="r-panel"><div class="r-panel-hdr"><h3><i class="fa-solid fa-users"></i> Users & access</h3></div>' +
