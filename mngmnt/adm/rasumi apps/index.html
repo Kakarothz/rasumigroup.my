@@ -22,6 +22,8 @@
   <!-- Mobile responsive overrides -->
   <link rel="stylesheet" href="mobile.css">
   <link rel="stylesheet" href="rdd.css?v=2">
+  <link rel="stylesheet" href="noc_shell.css?v=2">
+  <link rel="stylesheet" href="noc_icons.css?v=1">
 
   <!-- Firebase SDKs (device monitoring bridge for v9.3 machines — NOT for auth) -->
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -40,15 +42,25 @@
       window.history.replaceState({}, document.title, cleanUrl + window.location.search + window.location.hash);
     }
 
-    // ── DEBUG sementara — papar error ────────────────────────────
+    // ── Runtime errors: show a small bar instead of wiping the whole page ──
+    // (the old debug handler replaced the page with the stack trace, so one
+    //  error in any page took the whole console down)
     window.onerror = function(msg, src, line, col, err) {
-      document.body.style.background = '#0d1117';
-      document.body.innerHTML = '<div style="font-family:monospace;color:#ef4444;padding:30px;font-size:13px">'
-        + '<b>JS ERROR:</b><br>' + msg + '<br><br>'
-        + '<b>File:</b> ' + src + '<br>'
-        + '<b>Line:</b> ' + line + ' Col: ' + col + '<br><br>'
-        + (err ? '<b>Stack:</b><br><pre style="color:#f87171;white-space:pre-wrap">' + err.stack + '</pre>' : '')
-        + '</div>';
+      try {
+        console.error('[NOC]', msg, src + ':' + line + ':' + col, err);
+        var b = document.getElementById('noc-err-bar');
+        if (!b) {
+          b = document.createElement('div');
+          b.id = 'noc-err-bar';
+          b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:100000;max-width:min(560px,90vw);padding:8px 12px;border-radius:8px;'
+            + 'background:rgba(30,8,12,.95);border:1px solid rgba(239,68,68,.5);color:#fca5a5;font:12px/1.4 monospace;cursor:pointer';
+          b.title = 'Click to hide';
+          b.onclick = function () { b.remove(); };
+          document.body.appendChild(b);
+        }
+        b.textContent = 'Script error: ' + msg + ' (' + String(src || '').split('/').pop() + ':' + line + ')';
+      } catch (e) { }
+      return false;
     };
     // ── Supabase Auth Guard ──────────────────────────────────────
     document.addEventListener('DOMContentLoaded', async () => {
@@ -94,8 +106,10 @@
 <body style="background: #05080f; margin: 0; overflow: hidden;" class="r-body-root">
 
   <!-- Rasumi JS will dynamically inject #rasumi-container inside the body -->
-  <script src="app.js?v=1792000000067"></script>
+  <script src="app.js?v=1792000000069"></script>
   <script src="rdd.js?v=1"></script>
+  <script src="noc_health.js?v=1"></script>
+  <script src="noc_shell.js?v=2"></script>
 
   <!-- Mobile enhancements — desktop untouched (window.innerWidth guard) -->
   <script>

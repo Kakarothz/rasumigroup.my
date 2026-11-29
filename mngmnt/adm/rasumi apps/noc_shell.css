@@ -1,0 +1,69 @@
+/* noc_shell.css: icon-only top nav + per-group tabs (additive; page content untouched) */
+#rasumi-container .r-h-nav.ns-on { justify-content: flex-start; padding: 0 12px; gap: 0; overflow: visible; }
+#rasumi-container .r-h-nav.ns-on > .r-hn-item,
+#rasumi-container .r-h-nav.ns-on > .r-hn-sep { display: none !important; }
+.ns-icons { display: flex; align-items: center; gap: 2px; height: 38px; flex-shrink: 0; }
+.ns-ic { position: relative; width: 40px; height: 38px; display: flex; align-items: center; justify-content: center;
+  color: var(--rc-text-dim); cursor: pointer; border-bottom: 2px solid transparent; transition: color .15s, border-color .15s, background .15s; }
+.ns-ic i { font-size: 16px; }
+.ns-ic:hover { color: var(--rc-text); background: rgba(255,255,255,.04); }
+.ns-ic.on { color: var(--rc-cyan); border-bottom-color: var(--rc-cyan); }
+.ns-ic .ns-b { position: absolute; top: 5px; right: 4px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px;
+  font: 700 9px/14px Inter, sans-serif; text-align: center; background: var(--rc-red); color: #fff; display: none; }
+.ns-ic .ns-b.warn { background: var(--rc-orange); color: #000; }
+.ns-ic .ns-b.show { display: block; }
+.ns-div { width: 1px; height: 20px; background: var(--rc-border); margin: 0 12px; flex-shrink: 0; }
+.ns-title { font: 600 10px/1 Inter, sans-serif; letter-spacing: 1.4px; text-transform: uppercase; color: var(--rc-text); margin-right: 10px; white-space: nowrap; flex-shrink: 0; }
+.ns-tabs { display: flex; align-items: center; height: 38px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.ns-tabs::-webkit-scrollbar { display: none; }
+.ns-tab { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; font-size: 11px; font-weight: 500; color: var(--rc-text-dim);
+  border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; transition: color .15s, border-color .15s; }
+.ns-tab i { font-size: 12px; }
+.ns-tab:hover { color: var(--rc-text); }
+.ns-tab.on { color: var(--rc-cyan); border-bottom-color: var(--rc-cyan); }
+.ns-tab .ns-tb { min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; font: 700 9px/14px Inter, sans-serif; text-align: center; background: var(--rc-red); color: #fff; }
+.ns-tab .ns-tb.warn { background: var(--rc-orange); color: #000; }
+.ns-tip { position: fixed; z-index: 20000; pointer-events: none; padding: 5px 9px; border-radius: 6px; font: 600 11px/1.2 Inter, sans-serif;
+  color: #fff; background: rgba(8,12,19,.96); border: 1px solid rgba(217,119,87,.35); box-shadow: 0 6px 18px rgba(0,0,0,.5);
+  white-space: nowrap; opacity: 0; transform: translate(-50%, 4px); transition: opacity .12s, transform .12s; }
+.ns-tip.show { opacity: 1; transform: translate(-50%, 0); }
+.ns-tip small { display: block; font-weight: 400; font-size: 10px; color: var(--rc-text-dim); margin-top: 2px; }
+
+.ns-ic .ns-ii { width: 24px; height: 24px; object-fit: contain; filter: saturate(.75) brightness(.85); transition: filter .15s, transform .15s; }
+.ns-ic:hover .ns-ii { filter: none; transform: translateY(-1px); }
+.ns-ic.on .ns-ii { filter: drop-shadow(0 0 6px rgba(217,119,87,.5)); }
+.ns-tab .ns-ti { width: 16px; height: 16px; object-fit: contain; }
+
+/* ── System Health (noc_health.js) ── */
+.nh-panel .r-panel-hdr { flex-wrap: wrap; gap: 10px; }
+.nh-panel h3 { display: flex; align-items: center; gap: 8px; }
+.nh-ic { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; }
+.nh-panel h3 .nh-ic { width: 22px; height: 22px; }
+.nh-sum { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; font-size: 11px; }
+.nh-sum .r-btn-sm { display: inline-flex; align-items: center; gap: 6px; }
+.nh-sum .r-btn-sm .nh-ic { width: 14px; height: 14px; }
+.nh-pill { padding: 4px 10px; border-radius: 99px; font-weight: 700; letter-spacing: .06em; border: 1px solid currentColor; }
+.nh-cnt { padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,.04); font-weight: 600; }
+.nh-time { color: var(--rc-text-dim); }
+.nh-ok { color: #2ee59d; } .nh-warn { color: #f59e0b; } .nh-bad { color: #ff5c6c; } .nh-idle { color: #8996ab; }
+.nh-sec { padding: 4px 16px 12px; }
+.nh-sec-t { display: flex; align-items: center; gap: 8px; font: 700 10px/1 Inter, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--rc-text-dim); margin: 10px 0 10px; }
+.nh-sec-t span { color: var(--rc-text); background: rgba(255,255,255,.06); padding: 2px 7px; border-radius: 99px; letter-spacing: 0; }
+.nh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.nh-card { border: 1px solid var(--rc-border); border-left: 3px solid currentColor; border-radius: 8px; padding: 10px 12px; background: rgba(6,10,18,.55); color: inherit; min-width: 0; }
+.nh-card.nh-ok { border-left-color: #2ee59d; } .nh-card.nh-warn { border-left-color: #f59e0b; } .nh-card.nh-bad { border-left-color: #ff5c6c; background: rgba(255,92,108,.06); } .nh-card.nh-idle { border-left-color: #8996ab; }
+.nh-card { color: var(--rc-text); }
+.nh-card-h { display: flex; align-items: center; gap: 8px; }
+.nh-card-l { font-size: 12px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nh-dot { font: 700 9px/1 Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 3px 7px; border-radius: 99px; background: rgba(255,255,255,.05); border: 1px solid currentColor; }
+.nh-card-d { font-size: 11px; color: var(--rc-text-dim); margin: 7px 0 6px; line-height: 1.4; max-height: 2.8em; overflow: hidden; word-break: break-word; }
+.nh-card-f { display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: var(--rc-text-dim); }
+.nh-fix { color: #ffb37a; }
+.nh-alerts { display: flex; flex-direction: column; gap: 6px; }
+.nh-al { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--rc-border); background: rgba(6,10,18,.55); font-size: 11px; }
+.nh-al > b { font-size: 9px; padding: 3px 6px; border-radius: 4px; background: rgba(245,158,11,.15); color: #f59e0b; }
+.nh-al.nh-p1 > b { background: rgba(255,92,108,.15); color: #ff5c6c; } .nh-al.nh-p3 > b { background: rgba(137,150,171,.15); color: #8996ab; }
+.nh-al > div { flex: 1; min-width: 0; }
+.nh-al-t { font-weight: 600; color: var(--rc-text); } .nh-al-b { color: var(--rc-text-dim); margin-top: 2px; word-break: break-word; } .nh-al-a { color: #ffb37a; margin-top: 3px; }
+.nh-al-w { color: var(--rc-text-dim); white-space: nowrap; }
+.nh-foot { padding: 4px 16px 14px; font-size: 10px; color: var(--rc-text-dim); }

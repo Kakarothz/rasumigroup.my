@@ -133,6 +133,15 @@
     } catch (e) { }
   }
 
+  /* Image icon from assets/icons/<folder>/<name>.webp (same library as Rasumi Apps). */
+  function _ico(n) { return '<img class="r-ico" src="assets/icons/' + n + '.webp" alt="" draggable="false">'; }
+  window.rIco = _ico;
+  /* read-only accessors for add-on pages (noc_*.js) */
+  window.rSupa = function () { return RS.supa; };
+  window.rRole = function () { return RS.userRole; };
+  window.rEsc = function (v) { return esc(v); };
+  var _TOAST_EMOJI = { '\uD83D\uDD34': 'ui/warning', '\u26A0': 'ui/warning', '\uD83D\uDCE2': 'admin/announcement', '\uD83D\uDCE3': 'admin/announcement' };
+
   function rToast(msg, type, dur) {
     type = type || 'info'; dur = dur || 3500;
     if (type === 'warn' || type === 'error') _rBeep(type);
@@ -141,7 +150,10 @@
     var colors = { success: '#22c55e', error: '#ef4444', warn: '#f59e0b', info: '#D97757' };
     var color = colors[type] || colors.info;
     var el = document.createElement('div');
-    el.textContent = '› ' + msg;
+    var _tm = String(msg), _ti = null;
+    Object.keys(_TOAST_EMOJI).forEach(function (k) { if (!_ti && _tm.indexOf(k) === 0) { _ti = _TOAST_EMOJI[k]; _tm = _tm.slice(k.length).replace(/^\uFE0F?\s*/, ''); } });
+    el.textContent = '› ' + _tm;
+    if (_ti) el.insertAdjacentHTML('afterbegin', _ico(_ti) + ' ');
     el.style.cssText = [
       'color:' + color,
       'font-size:11.5px',
@@ -1020,7 +1032,7 @@
       '              <option value="read">Read</option>',
       '              <option value="write">Read &amp; Write</option>',
       '            </select>',
-      '            <span id="r-admin-perm-tick" style="font-size:13px;color:#22c55e;display:inline;flex-shrink:0;">✓</span>',
+      '            <span id="r-admin-perm-tick" style="font-size:13px;color:#22c55e;display:inline;flex-shrink:0;">' + _ico('ui/check') + '</span>',
       '          </div>',
       '          </div>',
       '        </div>',
@@ -1322,7 +1334,8 @@
         var b = document.createElement('div');
         b.id = 'r-readonly-banner';
         b.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:rgba(239,68,68,0.12);border-top:1px solid rgba(239,68,68,0.4);color:#ef4444;font-size:10px;text-align:center;padding:4px;z-index:9998;letter-spacing:1px;';
-        b.textContent = '⚠ READ-ONLY MODE — Contact Super Admin for write access';
+        b.textContent = 'READ-ONLY MODE — Contact Super Admin for write access';
+        b.insertAdjacentHTML('afterbegin', _ico('ui/warning') + ' ');
         document.body.appendChild(b);
       }
     } else if (banner && _canWrite()) {
@@ -1604,7 +1617,7 @@
           row += '<option value="read"' + (!canW ? ' selected' : '') + '>Read</option>';
           row += '<option value="write"' + (canW ? ' selected' : '') + '>Read &amp; Write</option>';
           row += '</select>';
-          row += '<span style="font-size:13px;color:#22c55e;' + (canW ? 'display:none' : 'display:inline') + ';" id="tick_' + permId + '">✓</span>';
+          row += '<span style="font-size:13px;color:#22c55e;' + (canW ? 'display:none' : 'display:inline') + ';" id="tick_' + permId + '">' + _ico('ui/check') + '</span>';
           row += '<button onclick="rSendAdminResetEmail(\'' + safeEm + '\')" title="Send reset email" style="background:none;border:1px solid rgba(217,119,87,0.4);color:var(--rc-cyan,#D97757);padding:3px 8px;border-radius:4px;font-size:10px;cursor:pointer;font-family:inherit;"><i class="fa-solid fa-envelope-circle-check"></i></button>';
           row += '<button onclick="rRemoveAdmin(\'' + safeEm + '\')" style="background:none;border:1px solid rgba(239,68,68,0.5);color:#ef4444;padding:3px 10px;border-radius:4px;font-size:10px;cursor:pointer;font-family:inherit;">Remove</button>';
           row += '</div>';
@@ -3632,7 +3645,7 @@
       'width:100%;max-width:820px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--rc-border,#1e293b)">' +
       '<span style="font-size:13px;font-weight:600;color:var(--rc-cyan,#D97757)"><i class="fa-solid fa-scroll" style="margin-right:8px"></i>Full Log Output</span>' +
-      '<button onclick="document.getElementById(\'' + ovId + '\').remove()" style="background:none;border:none;color:var(--rc-muted);cursor:pointer;font-size:16px;">✕</button>' +
+      '<button onclick="document.getElementById(\'' + ovId + '\').remove()" style="background:none;border:none;color:var(--rc-muted);cursor:pointer;font-size:16px;"><i class="fa-solid fa-xmark"></i></button>' +
       '</div>' +
       '<pre id="r-fulllog-pre" style="margin:0;padding:16px;overflow:auto;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:var(--rc-text);line-height:1.6;flex:1;">' +
       '<span style="color:var(--rc-muted)">Loading…</span></pre>' +
@@ -6043,13 +6056,13 @@
     var tempClr = tempTotal > 500 * 1024 * 1024 ? '#f59e0b' : '#64748b';
     html += _healthRow('TEMP FILES',
       '<span style="color:' + tempClr + '">' + _fmtBytes(tempTotal) + '</span>' +
-      (tempTotal > 500 * 1024 * 1024 ? ' <span style="font-size:10px;color:#f59e0b">⚠ High</span>' : ''));
+      (tempTotal > 500 * 1024 * 1024 ? ' <span style="font-size:10px;color:#f59e0b">' + _ico('ui/warning') + ' High</span>' : ''));
 
     // Cache
     var cacheClr = (data.cache_size || 0) > 300 * 1024 * 1024 ? '#f59e0b' : '#64748b';
     html += _healthRow('CACHE',
       '<span style="color:' + cacheClr + '">' + _fmtBytes(data.cache_size || 0) + '</span>' +
-      ((data.cache_size || 0) > 300 * 1024 * 1024 ? ' <span style="font-size:10px;color:#f59e0b">⚠ High</span>' : ''));
+      ((data.cache_size || 0) > 300 * 1024 * 1024 ? ' <span style="font-size:10px;color:#f59e0b">' + _ico('ui/warning') + ' High</span>' : ''));
 
     // Battery (hidden if null = desktop)
     if (data.battery) {
@@ -6057,7 +6070,7 @@
       var batClr = bat.percent < 20 ? '#ef4444' : bat.percent < 50 ? '#f59e0b' : '#22c55e';
       html += _healthRow('BATTERY',
         '<span style="color:' + batClr + '">' + Math.round(bat.percent) + '%</span>' +
-        (bat.plugged ? ' <span style="color:#D97757;font-size:10px">⚡ Charging</span>' : '') +
+        (bat.plugged ? ' <span style="color:#D97757;font-size:10px">' + _ico('metric/battery') + ' Charging</span>' : '') +
         '<div style="height:3px;background:#1e293b;border-radius:2px;margin-top:3px;width:100px">' +
         '<div style="height:100%;width:' + Math.min(100, bat.percent) + '%;background:' + batClr + ';border-radius:2px"></div></div>');
     }
@@ -6093,7 +6106,7 @@
           return '<span class="r-health-pill">' + esc(p.name) + ' <span style="color:#94a3b8">' + p.memory_mb + ' MB</span></span>';
         }).join('') + '</div>');
     } else {
-      html += _healthRow('JUNK PROCESSES', '<span style="color:#22c55e">✓ None detected</span>');
+      html += _healthRow('JUNK PROCESSES', '<span style="color:#22c55e">' + _ico('ui/check') + ' None detected</span>');
     }
 
     html += '</div>';
@@ -6219,7 +6232,7 @@
   window.rDdDiskCleanup = function (hostname) {
     if (!_canWrite()) { rToast('Read-only — request write access from Super Admin', 'warn'); return; }
     var checks = document.querySelectorAll('.dd-disk-check:checked');
-    if (!checks.length) { rToast('Select at least one disk from ⚙ settings', 'warn'); return; }
+    if (!checks.length) { rToast('Select at least one disk from Settings', 'warn'); return; }
     var disks = Array.from(checks).map(function (c) { return c.value; });
     rDiskCleanModal(hostname, disks);
   };
@@ -6260,7 +6273,7 @@
         '<span><b>Machine:</b> ' + esc(e.machine || '—') + '</span>' +
         '<span><b>Status:</b> <span class="r-badge ' + logBadge(stCode) + '">' + esc(stCode) + '</span>' +
         (e.state ? ' / <span class="r-muted-sm">' + esc(e.state) + '</span>' : '') + '</span>' +
-        (e.sla_breach ? '<span class="r-badge r-badge-warn">⚠ SLA BREACH</span>' : '') +
+        (e.sla_breach ? '<span class="r-badge r-badge-warn">' + _ico('ui/warning') + ' SLA BREACH</span>' : '') +
         '</div>' +
         (isFailed
           ? '<div class="r-alert-item err" style="margin-bottom:12px"><i class="fa-solid fa-circle-xmark"></i> ' +
@@ -6482,7 +6495,7 @@
             '<td><span class="r-badge ' + (isFixed ? 'r-badge-ok' : 'r-badge-err') + '">' + (isFixed ? 'FIXED' : 'OPEN') + '</span></td>' +
             '<td>' + (!isFixed
               ? '<button class="r-btn-sm" onclick="rMarkFixed(\'' + esc(String(e.id)) + '\')">Fix</button>'
-              : '<span class="r-muted-sm">' + esc(e.fix_note || '✓') + '</span>') +
+              : '<span class="r-muted-sm">' + (e.fix_note ? esc(e.fix_note) : _ico('ui/check')) + '</span>') +
             '</td>' +
             '</tr>';
         }).join('');
@@ -7583,7 +7596,7 @@
           if (!q.data || (q.data.status !== 'EXECUTED' && q.data.status !== 'COMPLETED' && q.data.status !== 'FAILED')) return;
           clearInterval(iv); if (btn) btn.disabled = false;
           var ok = q.data.status !== 'FAILED';
-          busy((ok ? '✔ ' : '✖ ') + (q.data.result || (ok ? 'OK' : 'Failed')), ok ? '#2ee59d' : '#ff5c6c');
+          busy(q.data.result || (ok ? 'OK' : 'Failed'), ok ? '#2ee59d' : '#ff5c6c'); if (res) res.insertAdjacentHTML('afterbegin', _ico(ok ? 'ui/check' : 'ui/cross') + ' ');
         });
       }, 2000);
     }).catch(function (e) { if (btn) btn.disabled = false; busy('Failed: ' + e.message, '#ff5c6c'); });
@@ -8799,7 +8812,7 @@
           '<span style="font-size:10px;color:rgba(255,255,255,0.3)">Last: ' + (etLastTs ? fmtTs(etLastTs) : '—') + '</span>' +
           '<span class="vet-arr" style="margin-left:auto;color:var(--text-muted);font-size:11px">▼</span>' +
           (etTotalOpen > 0
-            ? '<button class="r-btn-sm warn" style="font-size:10px" onclick="event.stopPropagation();rClearVibesEtypeAll(\'' + esc(etype) + '\',this)">✓ Clear All</button>'
+            ? '<button class="r-btn-sm warn" style="font-size:10px" onclick="event.stopPropagation();rClearVibesEtypeAll(\'' + esc(etype) + '\',this)">' + _ico('ui/clear') + ' Clear All</button>'
             : '') +
           '<button class="r-btn-sm" style="font-size:10px" onclick="event.stopPropagation();rDownloadVibesEtype(\'' + esc(etype) + '\')">↓ JSONL</button>' +
           '</div>' +
@@ -8904,7 +8917,7 @@
                 ? '<span style="opacity:0.3;font-size:10px">—</span>'
                 : !e.resolved
                   ? '<button class="r-btn-sm" style="font-size:10px" onclick="rOpenFix(\'' + esc(String(e.id)) + '\',\'' + esc(e._host) + '\',\'vibes_errors\')">Fix</button>'
-                  : '<span class="r-muted-sm" style="font-size:10px" title="' + esc(e.fix_note || '') + '">' + esc((e.fix_note || '✓').substring(0, 60)) + '</span>') +
+                  : '<span class="r-muted-sm" style="font-size:10px" title="' + esc(e.fix_note || '') + '">' + (e.fix_note ? esc(e.fix_note.substring(0, 60)) : _ico('ui/check')) + '</span>') +
                 '</td>';
               var trOpen = '<tr style="border-top:1px solid rgba(255,255,255,0.03)' + (_rowExpected ? ';opacity:0.55' : '') + '">';
 
@@ -9012,7 +9025,7 @@
             '<span class="r-badge ' + (devOpen ? 'r-badge-err' : _isNoFile ? 'r-badge-muted' : 'r-badge-ok') + '" style="font-size:9px">' + (devOpen ? devOpen + ' OPEN' : _isNoFile ? 'EXPECTED' : 'ALL FIXED') + '</span>' +
             '<span style="font-size:10px;color:rgba(255,255,255,0.3);white-space:nowrap">' + claimOrder.length + ' claim(s)</span>' +
             (devOpen > 0
-              ? '<button class="r-btn-sm" style="font-size:10px" onclick="event.stopPropagation();rClearVibesEtype(\'' + esc(host) + '\',\'' + esc(etype) + '\',\'' + devKey2 + '\',this)">✓ Clear</button>'
+              ? '<button class="r-btn-sm" style="font-size:10px" onclick="event.stopPropagation();rClearVibesEtype(\'' + esc(host) + '\',\'' + esc(etype) + '\',\'' + devKey2 + '\',this)">' + _ico('ui/clear') + ' Clear</button>'
               : '') +
             '<span class="vmd-arr" style="color:var(--text-muted);font-size:10px">▼</span>' +
             '</div>' +
@@ -9424,8 +9437,8 @@
 
       box.innerHTML =
         '<div class="r-summary-row">' +
-        '<span class="r-badge r-badge-ok">✓ ' + successCnt + ' success</span>' +
-        '<span class="r-badge r-badge-warn">⚠ ' + skipCnt + ' bot skipped</span>' +
+        '<span class="r-badge r-badge-ok">' + _ico('ui/check') + ' ' + successCnt + ' success</span>' +
+        '<span class="r-badge r-badge-warn">' + _ico('ui/warning') + ' ' + skipCnt + ' bot skipped</span>' +
         '<span class="r-badge r-badge-info">○ ' + nfCnt + ' not found</span>' +
         '<span class="r-muted-sm">' + docs.length + ' total</span>' +
         '</div>' +
@@ -10745,7 +10758,7 @@
         var banner = document.createElement('div');
         banner.style.cssText = 'padding:6px 14px;background:rgba(239,68,68,0.07);border-bottom:1px solid rgba(239,68,68,0.18);font-size:12px;color:#ef4444;display:flex;align-items:center;gap:8px;';
         banner.innerHTML = '<i class="fa-solid fa-bug" style="font-size:11px"></i><span>ISSUE SCAN — surfacing all flagged sessions: FAILED · PARTIAL · CANCELLED</span>' +
-          '<button onclick="window.rLoadLogs(true)" style="margin-left:auto;background:none;border:1px solid rgba(239,68,68,0.35);color:#ef4444;cursor:pointer;font-size:11px;padding:2px 8px;border-radius:4px;line-height:1.6">✕ Clear</button>';
+          '<button onclick="window.rLoadLogs(true)" style="margin-left:auto;background:none;border:1px solid rgba(239,68,68,0.35);color:#ef4444;cursor:pointer;font-size:11px;padding:2px 8px;border-radius:4px;line-height:1.6">' + _ico('ui/clear') + ' Clear</button>';
         box.insertBefore(banner, box.firstChild);
       }
       var oldBtn = box.querySelector('.r-log-loadmore');
@@ -10923,7 +10936,7 @@
       '<button class="r-btn-warn" id="r-btn-broadcast" disabled onclick="rSendBroadcast()"><i class="fa-solid fa-tower-broadcast"></i> Broadcast</button>' +
       '</div>' +
       '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--rc-border)">' +
-      '<h4 style="font-size:11px;font-weight:700;color:var(--rc-text-dim);letter-spacing:0.1em;margin:0 0 8px;text-transform:uppercase">📢 Login Screen Announcement</h4>' +
+      '<h4 style="font-size:11px;font-weight:700;color:var(--rc-text-dim);letter-spacing:0.1em;margin:0 0 8px;text-transform:uppercase">' + _ico('admin/announcement') + ' Login Screen Announcement</h4>' +
       '<div class="r-ann-toolbar">' +
       '<button class="r-ann-fmt" title="Bold"          onmousedown="event.preventDefault();rAnnFmt(\'bold\')"><b>B</b></button>' +
       '<button class="r-ann-fmt" title="Italic"        onmousedown="event.preventDefault();rAnnFmt(\'italic\')"><i>I</i></button>' +
@@ -11009,7 +11022,7 @@
       '</div>' +
       // ── Dashboard banner (live on the dashboard of every open Rasumi Apps — sql/dashboard_banner_live_v1.sql) ──
       '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--rc-border)">' +
-      '<h4 style="font-size:11px;font-weight:700;color:var(--rc-text-dim);letter-spacing:0.1em;margin:0 0 8px;text-transform:uppercase">📣 Dashboard Banner (live, no restart)</h4>' +
+      '<h4 style="font-size:11px;font-weight:700;color:var(--rc-text-dim);letter-spacing:0.1em;margin:0 0 8px;text-transform:uppercase">' + _ico('admin/announcement') + ' Dashboard Banner (live, no restart)</h4>' +
       '<div id="r-bb-status" style="font-size:11px;color:var(--rc-text-dim);margin-bottom:8px">Checking…</div>' +
       '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:12px">' +
       '<label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="r-bb-kind" value="text" checked onchange="rBbKind()"> Text</label>' +
@@ -11025,7 +11038,7 @@
       '</div></div>' +
       '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--rc-border)">' +
       '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap">' +
-      '<h4 style="font-size:11px;font-weight:700;color:var(--rc-text-dim);letter-spacing:0.1em;margin:0;text-transform:uppercase">💡 Auto Tips (login screen)</h4>' +
+      '<h4 style="font-size:11px;font-weight:700;color:var(--rc-text-dim);letter-spacing:0.1em;margin:0;text-transform:uppercase">' + _ico('admin/tips') + ' Auto Tips (login screen)</h4>' +
       '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" id="r-tips-enabled" onchange="rTipsToggle(this.checked)"> Auto tips ON</label>' +
       '<span id="r-tips-meta" style="font-size:10px;color:var(--rc-text-dim)"></span>' +
       '</div>' +
@@ -11219,7 +11232,7 @@
       'width:100%;max-width:700px;display:flex;flex-direction:column;overflow:hidden;">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--rc-border,#1e293b)">' +
       '<span style="font-size:13px;font-weight:600;color:#f97316"><i class="fa-solid fa-terminal" style="margin-right:8px"></i>RUN_SCRIPT → ' + esc(target) + '</span>' +
-      '<button onclick="document.getElementById(\'' + ovId + '\').remove()" style="background:none;border:none;color:var(--rc-muted);cursor:pointer;font-size:18px;line-height:1">✕</button>' +
+      '<button onclick="document.getElementById(\'' + ovId + '\').remove()" style="background:none;border:none;color:var(--rc-muted);cursor:pointer;font-size:18px;line-height:1"><i class="fa-solid fa-xmark"></i></button>' +
       '</div>' +
       '<div style="padding:16px">' +
       '<div style="font-size:11px;color:var(--rc-muted);margin-bottom:8px">' +
@@ -11451,7 +11464,7 @@
                '<button class="r-btn-sm" title="Move down" onclick="rTipMove(' + t.id + ',1)">▼</button>' +
                '<button class="r-btn-sm" title="' + (t.active ? 'Disable' : 'Enable') + '" onclick="rTipActive(' + t.id + ',' + (t.active ? 'false' : 'true') + ')">' + (t.active ? 'On' : 'Off') + '</button>' +
                '<button class="r-btn-sm" title="Edit" onclick="rTipEdit(' + t.id + ')">Edit</button>' +
-               '<button class="r-btn-sm" title="Delete" onclick="rTipDel(' + t.id + ')">✕</button>' : '') +
+               '<button class="r-btn-sm" title="Delete" onclick="rTipDel(' + t.id + ')">' + _ico('ui/delete') + '</button>' : '') +
           '</div>';
       }).join('') + '</div>';
       window._rTips = tips;
@@ -11701,7 +11714,7 @@
             'color:var(--rc-text,#f9fafb);padding:2px 6px;height:24px;cursor:pointer;outline:none">' +
             dropOpts +
             '</select>' +
-            '<button class="r-btn-sm" onclick="rClearDeviceByType(this,\'' + devKey + '\')">✓ Clear All</button>' +
+            '<button class="r-btn-sm" onclick="rClearDeviceByType(this,\'' + devKey + '\')">' + _ico('ui/clear') + ' Clear All</button>' +
             '</div>';
 
           // One summary row per error type — entire row is clickable
@@ -11752,7 +11765,7 @@
                   '<span style="color:var(--rc-text,#f9fafb)">Kemaskini Invois button unclickable (' + rowCount + ' row' + (rowCount > 1 ? 's' : '') + ')</span>' +
                   '<span class="vt-arr" style="color:var(--text-muted);font-size:10px;margin-left:4px">▼</span>' +
                   '<button class="r-btn-sm" style="margin-left:auto;font-size:10px" ' +
-                  'onclick="event.stopPropagation();rResolveSkipGroup(' + JSON.stringify(tIds) + ',this)">✓ Clear</button>' +
+                  'onclick="event.stopPropagation();rResolveSkipGroup(' + JSON.stringify(tIds) + ',this)">' + _ico('ui/clear') + ' Clear</button>' +
                   '</div>' +
                   '<div id="vtd-' + tKey + '" style="display:none">' +
                   // Invoice rows table
@@ -11839,7 +11852,7 @@
                   '<span style="color:var(--rc-text,#f9fafb)">' + esc(issueText2) + '</span>' +
                   '<span class="vt-arr" style="color:var(--text-muted);font-size:10px;margin-left:4px">▼</span>' +
                   '<button class="r-btn-sm" style="margin-left:auto;font-size:10px" ' +
-                  'onclick="event.stopPropagation();rResolveSkipGroup(' + JSON.stringify(tIds2) + ',this)">✓ Clear</button>' +
+                  'onclick="event.stopPropagation();rResolveSkipGroup(' + JSON.stringify(tIds2) + ',this)">' + _ico('ui/clear') + ' Clear</button>' +
                   '</div>' +
                   '<div id="vtd-' + tKey2 + '" style="display:none">' +
                   '<table style="width:100%;font-size:11px;border-collapse:collapse;margin-top:5px">' +
@@ -11865,7 +11878,7 @@
                     (showInfoCol ? '<td style="padding:3px 8px;color:var(--text-muted)">' + esc(info2) + '</td>' : '') +
                     '<td style="padding:3px 8px;color:var(--text-muted)">' + esc(timeOnly2) + '</td>' +
                     '<td style="padding:3px 8px;text-align:right">' +
-                    '<button class="r-btn-sm" style="font-size:10px" onclick="event.stopPropagation();rResolveSkip(\'' + esc(String(e.id)) + '\',this,\'' + rowId + '\')">✓</button>' +
+                    '<button class="r-btn-sm" style="font-size:10px" onclick="event.stopPropagation();rResolveSkip(\'' + esc(String(e.id)) + '\',this,\'' + rowId + '\')">' + _ico('ui/check') + '</button>' +
                     '</td></tr>';
                 });
 
@@ -11942,7 +11955,7 @@
       .then(function (res) {
         if (res && res.error) {
           rToast('Error: ' + res.error.message, 'error');
-          if (btn) { btn.disabled = false; btn.textContent = '✓ Clear All'; }
+          if (btn) { btn.disabled = false; btn.innerHTML = _ico('ui/clear') + ' Clear All'; }
           return;
         }
         rToast('Resolved ' + ids.length + ' item(s)', 'ok');
@@ -11980,7 +11993,7 @@
         }
       }).catch(function (e) {
         rToast('Failed: ' + e.message, 'error');
-        if (btn) { btn.disabled = false; btn.textContent = '✓ Clear All'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = _ico('ui/clear') + ' Clear All'; }
       });
   };
 
@@ -11993,14 +12006,14 @@
       .then(function (res) {
         if (res && res.error) {
           rToast('Error: ' + res.error.message, 'error');
-          if (btn) { btn.disabled = false; btn.textContent = '✓ Clear All'; }
+          if (btn) { btn.disabled = false; btn.innerHTML = _ico('ui/clear') + ' Clear All'; }
           return;
         }
         rToast('Resolved ' + ids.length + ' item(s)', 'ok');
         _loadVibesSkipped();
       }).catch(function (e) {
         rToast('Failed: ' + e.message, 'error');
-        if (btn) { btn.disabled = false; btn.textContent = '✓ Clear All'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = _ico('ui/clear') + ' Clear All'; }
       });
   };
 
@@ -12013,7 +12026,7 @@
       .then(function (res) {
         if (res && res.error) {
           rToast('Error: ' + res.error.message, 'error');
-          if (btn) { btn.disabled = false; btn.textContent = '✓'; }
+          if (btn) { btn.disabled = false; btn.innerHTML = _ico('ui/check'); }
           return;
         }
         rToast('Marked resolved', 'ok');
@@ -12026,7 +12039,7 @@
         }
       }).catch(function (e) {
         rToast('Failed: ' + e.message, 'error');
-        if (btn) { btn.disabled = false; btn.textContent = '✓'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = _ico('ui/check'); }
       });
   };
 
@@ -12512,7 +12525,7 @@
   // ── Inline field warning helpers ───────────────────────────────
   window.rShowFieldWarn = function (id, msg) {
     var el = document.getElementById(id);
-    if (el) { el.textContent = msg; el.style.display = 'block'; }
+    if (el) { el.textContent = String(msg).replace(/^\u26A0\uFE0F?\s*/, ''); el.insertAdjacentHTML('afterbegin', _ico('ui/warning') + ' '); el.style.display = 'block'; }
   };
   window.rClearFieldWarn = function (id) {
     var el = document.getElementById(id);
@@ -13869,7 +13882,8 @@
       b.id = 'r-prov-expiry-banner';
       var red = worst.lvl >= 3;
       b.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:9997;text-align:center;font-size:11px;padding:6px 12px;letter-spacing:.5px;cursor:pointer;background:' + (red ? 'rgba(239,68,68,0.14)' : 'rgba(241,196,15,0.14)') + ';border-top:1px solid ' + worst.col + ';color:' + worst.col + ';';
-      b.textContent = '⚠ Sign-in secret expiring: ' + names.join(', ') + ' — click to open Settings › App Users and rotate';
+      b.textContent = 'Sign-in secret expiring: ' + names.join(', ') + ' — click to open Settings › App Users and rotate';
+      b.insertAdjacentHTML('afterbegin', _ico('ui/warning') + ' ');
       b.onclick = function () { b.remove(); if (window.rOpenHospitalUsers) window.rOpenHospitalUsers(); };
       document.body.appendChild(b);
     });

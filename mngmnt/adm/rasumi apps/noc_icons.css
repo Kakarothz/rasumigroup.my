@@ -1,0 +1,273 @@
+/* noc_icons.css: feature icons drawn with the Rasumi Apps image library instead of the icon font.
+ * Pure CSS (no JS, no markup change): each mapped Font Awesome class shows its image; unmapped control glyphs
+ * (chevrons, close, spinner, eye, +/-, arrows) stay vector on purpose. Remove this file to get the font icons back. */
+img.r-ico { display: inline-block; width: 1.25em; height: 1.25em; object-fit: contain; vertical-align: -0.28em; }
+
+.r-body-root .fa-gauge-high,
+.r-body-root .fa-server,
+.r-body-root .fa-desktop,
+.r-body-root .fa-display,
+.r-body-root .fa-laptop,
+.r-body-root .fa-file-signature,
+.r-body-root .fa-file-invoice,
+.r-body-root .fa-scissors,
+.r-body-root .fa-file-pdf,
+.r-body-root .fa-bolt,
+.r-body-root .fa-camera,
+.r-body-root .fa-file-arrow-up,
+.r-body-root .fa-magnifying-glass-chart,
+.r-body-root .fa-gavel,
+.r-body-root .fa-envelope-circle-check,
+.r-body-root .fa-scroll,
+.r-body-root .fa-terminal,
+.r-body-root .fa-bug,
+.r-body-root .fa-triangle-exclamation,
+.r-body-root .fa-circle-exclamation,
+.r-body-root .fa-shield-exclamation,
+.r-body-root .fa-rocket,
+.r-body-root .fa-code-branch,
+.r-body-root .fa-gear,
+.r-body-root .fa-sliders,
+.r-body-root .fa-wrench,
+.r-body-root .fa-user-shield,
+.r-body-root .fa-users,
+.r-body-root .fa-users-gear,
+.r-body-root .fa-store,
+.r-body-root .fa-plug,
+.r-body-root .fa-plug-circle-check,
+.r-body-root .fa-plug-circle-bolt,
+.r-body-root .fa-sun,
+.r-body-root .fa-moon,
+.r-body-root .fa-list-check,
+.r-body-root .fa-clipboard-list,
+.r-body-root .fa-chart-line,
+.r-body-root .fa-chart-column,
+.r-body-root .fa-folder-open,
+.r-body-root .fa-file-lines,
+.r-body-root .fa-bell,
+.r-body-root .fa-shield-halved,
+.r-body-root .fa-building-shield,
+.r-body-root .fa-shield-check,
+.r-body-root .fa-lock,
+.r-body-root .fa-user-lock,
+.r-body-root .fa-lock-open,
+.r-body-root .fa-key,
+.r-body-root .fa-fingerprint,
+.r-body-root .fa-whatsapp,
+.r-body-root .fa-truck,
+.r-body-root .fa-file-csv,
+.r-body-root .fa-file-excel,
+.r-body-root .fa-pills,
+.r-body-root .fa-flask,
+.r-body-root .fa-calendar,
+.r-body-root .fa-id-card,
+.r-body-root .fa-address-book,
+.r-body-root .fa-user-group,
+.r-body-root .fa-user-check,
+.r-body-root .fa-user-tag,
+.r-body-root .fa-user-xmark,
+.r-body-root .fa-paper-plane,
+.r-body-root .fa-pen,
+.r-body-root .fa-pencil,
+.r-body-root .fa-pen-to-square,
+.r-body-root .fa-trash,
+.r-body-root .fa-trash-can,
+.r-body-root .fa-rotate,
+.r-body-root .fa-rotate-right,
+.r-body-root .fa-arrows-rotate,
+.r-body-root .fa-rotate-left,
+.r-body-root .fa-circle-check,
+.r-body-root .fa-circle-xmark,
+.r-body-root .fa-broom,
+.r-body-root .fa-floppy-disk,
+.r-body-root .fa-satellite-dish,
+.r-body-root .fa-tower-broadcast,
+.r-body-root .fa-heart-pulse,
+.r-body-root .fa-heartpulse,
+.r-body-root .fa-microchip,
+.r-body-root .fa-memory,
+.r-body-root .fa-hard-drive,
+.r-body-root .fa-network-wired,
+.r-body-root .fa-wifi-slash,
+.r-body-root .fa-globe,
+.r-body-root .fa-clock-rotate-left,
+.r-body-root .fa-envelope-open-text,
+.r-body-root .fa-envelopes-bulk,
+.r-body-root .fa-file-contract,
+.r-body-root .fa-paperclip,
+.r-body-root .fa-building,
+.r-body-root .fa-crown,
+.r-body-root .fa-bullhorn,
+.r-body-root .fa-cloud-arrow-up,
+.r-body-root .fa-layer-group,
+.r-body-root .fa-robot {
+  display: inline-block; width: 1.25em; height: 1.25em; line-height: 1; vertical-align: -0.25em;
+  background-position: center !important; background-repeat: no-repeat !important; background-size: contain !important;
+  color: transparent !important; font-size: inherit;
+}
+.r-body-root .fa-gauge-high::before,
+.r-body-root .fa-server::before,
+.r-body-root .fa-desktop::before,
+.r-body-root .fa-display::before,
+.r-body-root .fa-laptop::before,
+.r-body-root .fa-file-signature::before,
+.r-body-root .fa-file-invoice::before,
+.r-body-root .fa-scissors::before,
+.r-body-root .fa-file-pdf::before,
+.r-body-root .fa-bolt::before,
+.r-body-root .fa-camera::before,
+.r-body-root .fa-file-arrow-up::before,
+.r-body-root .fa-magnifying-glass-chart::before,
+.r-body-root .fa-gavel::before,
+.r-body-root .fa-envelope-circle-check::before,
+.r-body-root .fa-scroll::before,
+.r-body-root .fa-terminal::before,
+.r-body-root .fa-bug::before,
+.r-body-root .fa-triangle-exclamation::before,
+.r-body-root .fa-circle-exclamation::before,
+.r-body-root .fa-shield-exclamation::before,
+.r-body-root .fa-rocket::before,
+.r-body-root .fa-code-branch::before,
+.r-body-root .fa-gear::before,
+.r-body-root .fa-sliders::before,
+.r-body-root .fa-wrench::before,
+.r-body-root .fa-user-shield::before,
+.r-body-root .fa-users::before,
+.r-body-root .fa-users-gear::before,
+.r-body-root .fa-store::before,
+.r-body-root .fa-plug::before,
+.r-body-root .fa-plug-circle-check::before,
+.r-body-root .fa-plug-circle-bolt::before,
+.r-body-root .fa-sun::before,
+.r-body-root .fa-moon::before,
+.r-body-root .fa-list-check::before,
+.r-body-root .fa-clipboard-list::before,
+.r-body-root .fa-chart-line::before,
+.r-body-root .fa-chart-column::before,
+.r-body-root .fa-folder-open::before,
+.r-body-root .fa-file-lines::before,
+.r-body-root .fa-bell::before,
+.r-body-root .fa-shield-halved::before,
+.r-body-root .fa-building-shield::before,
+.r-body-root .fa-shield-check::before,
+.r-body-root .fa-lock::before,
+.r-body-root .fa-user-lock::before,
+.r-body-root .fa-lock-open::before,
+.r-body-root .fa-key::before,
+.r-body-root .fa-fingerprint::before,
+.r-body-root .fa-whatsapp::before,
+.r-body-root .fa-truck::before,
+.r-body-root .fa-file-csv::before,
+.r-body-root .fa-file-excel::before,
+.r-body-root .fa-pills::before,
+.r-body-root .fa-flask::before,
+.r-body-root .fa-calendar::before,
+.r-body-root .fa-id-card::before,
+.r-body-root .fa-address-book::before,
+.r-body-root .fa-user-group::before,
+.r-body-root .fa-user-check::before,
+.r-body-root .fa-user-tag::before,
+.r-body-root .fa-user-xmark::before,
+.r-body-root .fa-paper-plane::before,
+.r-body-root .fa-pen::before,
+.r-body-root .fa-pencil::before,
+.r-body-root .fa-pen-to-square::before,
+.r-body-root .fa-trash::before,
+.r-body-root .fa-trash-can::before,
+.r-body-root .fa-rotate::before,
+.r-body-root .fa-rotate-right::before,
+.r-body-root .fa-arrows-rotate::before,
+.r-body-root .fa-rotate-left::before,
+.r-body-root .fa-circle-check::before,
+.r-body-root .fa-circle-xmark::before,
+.r-body-root .fa-broom::before,
+.r-body-root .fa-floppy-disk::before,
+.r-body-root .fa-satellite-dish::before,
+.r-body-root .fa-tower-broadcast::before,
+.r-body-root .fa-heart-pulse::before,
+.r-body-root .fa-heartpulse::before,
+.r-body-root .fa-microchip::before,
+.r-body-root .fa-memory::before,
+.r-body-root .fa-hard-drive::before,
+.r-body-root .fa-network-wired::before,
+.r-body-root .fa-wifi-slash::before,
+.r-body-root .fa-globe::before,
+.r-body-root .fa-clock-rotate-left::before,
+.r-body-root .fa-envelope-open-text::before,
+.r-body-root .fa-envelopes-bulk::before,
+.r-body-root .fa-file-contract::before,
+.r-body-root .fa-paperclip::before,
+.r-body-root .fa-building::before,
+.r-body-root .fa-crown::before,
+.r-body-root .fa-bullhorn::before,
+.r-body-root .fa-cloud-arrow-up::before,
+.r-body-root .fa-layer-group::before,
+.r-body-root .fa-robot::before { content: '' !important; }
+.r-body-root .fa-gauge-high { background-image: url('assets/icons/store_nav/dashboard.webp') !important; }
+.r-body-root .fa-server, .r-body-root .fa-desktop, .r-body-root .fa-display { background-image: url('assets/icons/device_desktop.webp') !important; }
+.r-body-root .fa-laptop { background-image: url('assets/icons/device_laptop.webp') !important; }
+.r-body-root .fa-file-signature { background-image: url('assets/icons/apps/renamer.webp') !important; }
+.r-body-root .fa-file-invoice { background-image: url('assets/icons/apps/renamer_fv.webp') !important; }
+.r-body-root .fa-scissors { background-image: url('assets/icons/apps/splitter.webp') !important; }
+.r-body-root .fa-file-pdf { background-image: url('assets/icons/apps/pdf_studio.webp') !important; }
+.r-body-root .fa-bolt { background-image: url('assets/icons/apps/quick_rename.webp') !important; }
+.r-body-root .fa-camera { background-image: url('assets/icons/apps/scanify.webp') !important; }
+.r-body-root .fa-file-arrow-up { background-image: url('assets/icons/apps/vibes.webp') !important; }
+.r-body-root .fa-magnifying-glass-chart { background-image: url('assets/icons/apps/vims.webp') !important; }
+.r-body-root .fa-gavel { background-image: url('assets/icons/apps/tender.webp') !important; }
+.r-body-root .fa-envelope-circle-check { background-image: url('assets/icons/apps/po_mailer.webp') !important; }
+.r-body-root .fa-scroll { background-image: url('assets/icons/admin_monitor/logs.webp') !important; }
+.r-body-root .fa-terminal { background-image: url('assets/icons/admin/commands.webp') !important; }
+.r-body-root .fa-bug { background-image: url('assets/icons/admin_monitor/errors.webp') !important; }
+.r-body-root .fa-triangle-exclamation, .r-body-root .fa-circle-exclamation, .r-body-root .fa-shield-exclamation { background-image: url('assets/icons/ui/warning.webp') !important; }
+.r-body-root .fa-rocket, .r-body-root .fa-code-branch { background-image: url('assets/icons/ui/update.webp') !important; }
+.r-body-root .fa-gear, .r-body-root .fa-sliders, .r-body-root .fa-wrench { background-image: url('assets/icons/apps/settings.webp') !important; }
+.r-body-root .fa-user-shield { background-image: url('assets/icons/set_admins.webp') !important; }
+.r-body-root .fa-users, .r-body-root .fa-users-gear { background-image: url('assets/icons/app_users.webp') !important; }
+.r-body-root .fa-store { background-image: url('assets/icons/set_store_staff.webp') !important; }
+.r-body-root .fa-plug, .r-body-root .fa-plug-circle-check, .r-body-root .fa-plug-circle-bolt { background-image: url('assets/icons/set_portals.webp') !important; }
+.r-body-root .fa-sun { background-image: url('assets/icons/day/noon.webp') !important; }
+.r-body-root .fa-moon { background-image: url('assets/icons/day/night.webp') !important; }
+.r-body-root .fa-list-check, .r-body-root .fa-clipboard-list { background-image: url('assets/icons/admin_monitor/audit.webp') !important; }
+.r-body-root .fa-chart-line, .r-body-root .fa-chart-column { background-image: url('assets/icons/admin_monitor/report.webp') !important; }
+.r-body-root .fa-folder-open, .r-body-root .fa-file-lines { background-image: url('assets/icons/admin_monitor/documents.webp') !important; }
+.r-body-root .fa-bell { background-image: url('assets/icons/store_nav/notifications.webp') !important; }
+.r-body-root .fa-shield-halved, .r-body-root .fa-building-shield { background-image: url('assets/icons/store_nav/security.webp') !important; }
+.r-body-root .fa-shield-check { background-image: url('assets/icons/profile/profile_security_shield.webp') !important; }
+.r-body-root .fa-lock, .r-body-root .fa-user-lock, .r-body-root .fa-lock-open { background-image: url('assets/icons/profile/profile_account_lock.webp') !important; }
+.r-body-root .fa-key, .r-body-root .fa-fingerprint { background-image: url('assets/icons/2fa/authenticator.webp') !important; }
+.r-body-root .fa-whatsapp { background-image: url('assets/icons/ui/whatsapp.webp') !important; }
+.r-body-root .fa-truck { background-image: url('assets/icons/store_nav/delivery.webp') !important; }
+.r-body-root .fa-file-csv, .r-body-root .fa-file-excel { background-image: url('assets/icons/csv/export.webp') !important; }
+.r-body-root .fa-pills { background-image: url('assets/icons/tender/pharma.webp') !important; }
+.r-body-root .fa-flask { background-image: url('assets/icons/tender/medical.webp') !important; }
+.r-body-root .fa-calendar { background-image: url('assets/icons/tender/calendar.webp') !important; }
+.r-body-root .fa-id-card, .r-body-root .fa-address-book, .r-body-root .fa-user-group, .r-body-root .fa-user-check, .r-body-root .fa-user-tag, .r-body-root .fa-user-xmark { background-image: url('assets/icons/admin_monitor/users.webp') !important; }
+.r-body-root .fa-paper-plane { background-image: url('assets/icons/send.webp') !important; }
+.r-body-root .fa-pen, .r-body-root .fa-pencil, .r-body-root .fa-pen-to-square { background-image: url('assets/icons/ui2/edit.webp') !important; }
+.r-body-root .fa-trash, .r-body-root .fa-trash-can { background-image: url('assets/icons/ui/delete.webp') !important; }
+.r-body-root .fa-rotate, .r-body-root .fa-rotate-right, .r-body-root .fa-arrows-rotate, .r-body-root .fa-rotate-left { background-image: url('assets/icons/ui2/refresh.webp') !important; }
+.r-body-root .fa-circle-check { background-image: url('assets/icons/ui/check.webp') !important; }
+.r-body-root .fa-circle-xmark { background-image: url('assets/icons/ui/cross.webp') !important; }
+.r-body-root .fa-broom { background-image: url('assets/icons/ui/clear.webp') !important; }
+.r-body-root .fa-floppy-disk { background-image: url('assets/icons/ui/save.webp') !important; }
+.r-body-root .fa-satellite-dish, .r-body-root .fa-tower-broadcast { background-image: url('assets/icons/admin/live_stream.webp') !important; }
+.r-body-root .fa-heart-pulse, .r-body-root .fa-heartpulse { background-image: url('assets/icons/admin/node_health.webp') !important; }
+.r-body-root .fa-microchip { background-image: url('assets/icons/metric/cpu.webp') !important; }
+.r-body-root .fa-memory { background-image: url('assets/icons/metric/ram.webp') !important; }
+.r-body-root .fa-hard-drive { background-image: url('assets/icons/metric/disk.webp') !important; }
+.r-body-root .fa-network-wired, .r-body-root .fa-wifi-slash, .r-body-root .fa-globe { background-image: url('assets/icons/metric/network.webp') !important; }
+.r-body-root .fa-clock-rotate-left { background-image: url('assets/icons/admin/history.webp') !important; }
+.r-body-root .fa-envelope-open-text { background-image: url('assets/icons/po/email_template.webp') !important; }
+.r-body-root .fa-envelopes-bulk { background-image: url('assets/icons/po/email_status.webp') !important; }
+.r-body-root .fa-file-contract { background-image: url('assets/icons/po/loa.webp') !important; }
+.r-body-root .fa-paperclip { background-image: url('assets/icons/po/attachment.webp') !important; }
+.r-body-root .fa-building { background-image: url('assets/icons/admin/branch.webp') !important; }
+.r-body-root .fa-crown { background-image: url('assets/icons/admin/superadmin.webp') !important; }
+.r-body-root .fa-bullhorn { background-image: url('assets/icons/admin/announcement.webp') !important; }
+.r-body-root .fa-cloud-arrow-up { background-image: url('assets/icons/admin/publish.webp') !important; }
+.r-body-root .fa-layer-group { background-image: url('assets/icons/nav/app_activity.webp') !important; }
+.r-body-root .fa-robot { background-image: url('assets/icons/nav/agents.webp') !important; }
+/* spinning refresh keeps spinning with the image */
+/* icons that sit inside an existing round badge keep the badge and show the image inside it */
+#rasumi-container .r-panel-title > i:first-child { background-size: 66% !important; color: transparent !important; }
