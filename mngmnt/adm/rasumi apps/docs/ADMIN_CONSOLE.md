@@ -17,6 +17,7 @@ The web console for monitoring and controlling Rasumi Apps. It lives at `rasumig
 | `noc_icons.css` | Draws feature icons with the image library (`assets/icons/`). Delete the file to get font icons back |
 | `noc_health.js` | Dashboard › System Health (`admin_health_board()` RPC) |
 | `noc_help.js` | Header "?" help text per page (`HELP`) |
+| `noc_notify.js` | Settings › Notifications: channel status + test sends, who gets which alert (`notify_routes`), WhatsApp send window, delivery log |
 | `assets/icons/<folder>/<name>.webp` | Same icon names as Rasumi Apps (`src/web/assets/icons/`) |
 | `docs/` | This guide, `COVERAGE.md` (what is monitored), `SECURITY.md` |
 
@@ -26,6 +27,9 @@ The web console for monitoring and controlling Rasumi Apps. It lives at `rasumig
 2. `noc_shell.js`: add `['r-xxx', 'Tab name', 'img:folder/icon']` to the right group in `GROUPS`.
 3. `noc_help.js`: add a `HELP['r-xxx']` entry.
 4. `index.html`: load the new file and bump the `?v=` numbers of every file you changed.
+
+## Who gets alerts
+Settings (gear) › Notifications. System P1 / P2 and e-Tender recipients are chosen there (table `notify_routes`); PO / Store WhatsApp stays per user in App Users. Sending: `notify_outbox` → edge function `send-alert-emails` (every minute).
 
 ## Add an automatic check
 Add it to `_sys_health_scan_extra()` in the database, using `_sys_issue(key, is_bad, 'p1'|'p2'|'p3', title, body, fix)`. It dedupes, alerts (Alerts + WhatsApp for p1) and auto-resolves.
