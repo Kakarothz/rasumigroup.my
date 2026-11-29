@@ -87,8 +87,10 @@
   function showTip(el) {
     var g = GROUPS.filter(function (x) { return x.id === el.getAttribute('data-g'); })[0]; if (!g) return;
     tip.innerHTML = g.label + '<small>' + g.hint + '</small>';
-    var r = el.getBoundingClientRect();
-    tip.style.left = (r.left + r.width / 2) + 'px'; tip.style.top = (r.bottom + 6) + 'px';
+    var r = el.getBoundingClientRect(), w = tip.offsetWidth;
+    /* centred under the icon, but kept inside the window (the first icons sit at the left edge) */
+    var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+    tip.style.left = left + 'px'; tip.style.top = (r.bottom + 6) + 'px';
     tip.classList.add('show');
   }
   function mount() {
