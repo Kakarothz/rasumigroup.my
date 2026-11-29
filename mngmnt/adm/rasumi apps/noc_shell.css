@@ -93,3 +93,11 @@
 .nh-al-r { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
 .nh-res { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .nh-res .nh-ic { width: 14px; height: 14px; }
+
+.nh-sync-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; color: var(--rc-text-dim); }
+.nh-sync-bar span { margin-right: 4px; }
+.nh-sync-note { font-size: 10px; color: var(--rc-text-dim); margin: 6px 0 8px; }
+.nh-sync-list { display: flex; flex-direction: column; gap: 4px; }
+.nh-sync-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--rc-border); border-radius: 6px; background: rgba(6,10,18,.55); font-size: 11px; }
+.nh-sync-row b { width: 44px; } .nh-sync-m { flex: 1; min-width: 0; color: var(--rc-text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nh-al-r .nh-sync { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .nh-al-r .nh-sync .nh-ic { width: 14px; height: 14px; }

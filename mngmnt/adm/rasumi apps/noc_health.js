@@ -5,7 +5,7 @@
    so this page is for looking; nothing here writes. Adds the route 'r-health' without touching app.js routing. */
 (function () {
   'use strict';
-  var ROUTE = 'r-health', timer = null, data = null, lastMsg = '';
+  var ROUTE = 'r-health', timer = null, data = null, lastMsg = '', fast = null;
   var GROUPS = ['Workers', 'Data sync', 'Integrations', 'Notifications', 'Apps', 'Database'];
   var ST = { ok: ['OK', 'nh-ok'], warn: ['Check', 'nh-warn'], bad: ['Failing', 'nh-bad'], idle: ['Stopped', 'nh-idle'] };
 
@@ -46,10 +46,13 @@
             (why ? '<div class="nh-al-why">' + esc(why) + '</div>' : '') +
             (a.action ? '<div class="nh-al-a">Fix: ' + esc(a.action) + '</div>' : '') + '</div>' +
             '<div class="nh-al-r"><span class="nh-al-w">' + ago(a.created_at) + '</span>' +
+            (/^conn:autosync:(FV|RSA)/.test(a.key || '') ? '<button class="r-btn-sm nh-sync" data-b="' + esc(String(a.key).split(':')[2]) + '">' + ico('ui2/refresh') + ' Sync now</button>' : '') +
             (a.id ? '<button class="r-btn-sm nh-res" data-id="' + esc(a.id) + '" title="Close this alert after you fixed it. If the check still fails it comes back after 4 hours.">' + ico('ui/check') + ' Mark resolved</button>' : '') +
             '</div></div>';
         }).join('') + '</div></div>';
     }
+
+    h += syncPanel();
 
     GROUPS.forEach(function (g) {
       var list = comps.filter(function (c) { return c.grp === g; });
@@ -68,6 +71,9 @@
     v.innerHTML = h;
     var b = document.getElementById('nh-refresh'); if (b) b.onclick = recheck;
     v.querySelectorAll('.nh-res').forEach(function (btn) { btn.onclick = function () { resolve(btn); }; });
+    v.querySelectorAll('.nh-sync').forEach(function (btn) { btn.onclick = function () { syncNow(btn.getAttribute('data-b'), btn); }; });
+    var anyOpen = (data.sync_requests || []).some(function (q) { return q.status === 'PENDING' || q.status === 'RUNNING'; });
+    if (anyOpen && !fast) fast = setTimeout(function () { fast = null; if (window.RS_ROUTE === ROUTE) load(); }, 15000);
   }
 
   /* turn the raw run summary ({"errors": ["flag X: msg", ...]}) into one readable line */
@@ -82,10 +88,37 @@
   /* known causes, so the admin knows what to do */
   function hint(a) {
     var b = String(a.body || ''), k = String(a.key || '');
-    if (b.indexOf("Unknown format code 'd'") >= 0) return 'Cause: a bug in Rasumi Apps (fixed 29/11/2026). Install the new Rasumi Apps build, then run the sync once for this branch. The alert closes by itself after a successful run.';
+    if (b.indexOf("Unknown format code 'd'") >= 0) return 'Cause: a bug in Rasumi Apps (fixed 29/11/2026). Install the new Rasumi Apps build (PC) and RasumiWorker server.8 (MYOB-SVR01), then press Sync now. The alert closes by itself after a successful run.';
     if (k === 'conn:oldver') return 'Those PCs update when Rasumi Apps restarts, or push it from Release > Targeted Release.';
     if (k.indexOf('conn:tender:') === 0) return 'The RasumiWorker on MYOB-SVR01 runs the scans at 08:00 and 14:00.';
     return '';
+  }
+  var SYNC_ST = { PENDING: ['Waiting for a PC / server', 'nh-warn'], RUNNING: ['Running', 'nh-warn'], DONE: ['Done', 'nh-ok'], FAILED: ['Failed', 'nh-bad'], EXPIRED: ['Not picked up', 'nh-idle'] };
+  function syncPanel() {
+    var q = data.sync_requests || [];
+    var h = '<div class="nh-sec"><div class="nh-sec-t">' + ico('store_nav/delivery') + ' Store auto-sync (VIMS / AutoCount)</div>' +
+      '<div class="nh-sync-bar"><span>Runs by itself Mon–Fri 16:40. Run it now:</span>' +
+      ['ALL', 'FVKL', 'FVT', 'FVL', 'FVG', 'RSA'].map(function (b) { return '<button class="r-btn-sm nh-sync" data-b="' + b + '">' + (b === 'ALL' ? 'All branches' : b) + '</button>'; }).join('') +
+      '</div><div class="nh-sync-note">Picked up within a minute by any PC with the new Rasumi Apps open, or by the RasumiWorker on MYOB-SVR01.</div>';
+    if (q.length) {
+      h += '<div class="nh-sync-list">' + q.map(function (r) {
+        var s = SYNC_ST[r.status] || [r.status, ''];
+        return '<div class="nh-sync-row"><b>' + esc(r.branch) + '</b><span class="nh-dot ' + s[1] + '">' + esc(s[0]) + '</span>' +
+          '<span class="nh-sync-m">' + esc(r.summary || (r.errors && r.errors[0]) || '') + (r.picked_by ? ' · ' + esc(r.picked_by) : '') + '</span>' +
+          '<span class="nh-al-w">' + ago(r.done_at || r.requested_at) + '</span></div>';
+      }).join('') + '</div>';
+    }
+    return h + '</div>';
+  }
+  function syncNow(b, btn) {
+    var sb = window.rSupa && window.rSupa(); if (!sb) return;
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="r-spin"></span>'; }
+    sb.rpc('admin_autosync_request', { p_branch: b }).then(function (r) {
+      if (r.error) { toast('Sync request failed: ' + r.error.message, 'error'); if (btn) { btn.disabled = false; btn.textContent = b; } return; }
+      var n = (r.data && r.data.queued) || 0;
+      toast(n ? 'Sync queued for ' + (b === 'ALL' ? n + ' branch(es)' : b) : 'Already queued', 'success');
+      load();
+    });
   }
   function toast(m, t) { if (window.rToast) window.rToast(m, t); }
   function recheck() {
