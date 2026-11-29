@@ -1,5 +1,23 @@
 # Changelog
 
+## [v11.0] - 2026-11-30
+
+### Added
+- **Top navigation:** 7 image icons (name on hover) with tabs per group; header "?" shows help for the page.
+- **System Health** (Dashboard): every service with status, last OK and fix; Re-check now, Mark resolved, Store auto-sync "Sync now" per branch.
+- **Automatic checks:** e-Tender scanner silent, Store auto-sync stuck, PC offline queue, VIMS report sync, AutoCount AR not syncing.
+- **Settings › Notifications:** channel status and test sends, who gets P1 / P2 / e-Tender alerts, WhatsApp send window, delivery log, unsubscribed people with "Subscribe again".
+- **Live lists:** new alerts and rows slide in, resolved ones slide out (bell, Alerts, System Health, delivery log).
+
+### Changed
+- Feature icons and emoji use the Rasumi Apps image library.
+- e-Tender summary is one compact row.
+- Script errors show a small bar instead of replacing the page.
+
+### Fixed
+- Resolve in the bell panel no longer closes the panel.
+- Nav tooltip no longer goes off the left edge.
+
 ## [v10.2] - 2026-06-29
 
 ### Added
