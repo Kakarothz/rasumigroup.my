@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Berhenti langgan e-mel · Rasumi</title>
+<style>
+  :root { --ink: #1d1028; --muted: #6b5a7e; --line: #ece4f3; --brand: #a100c9; --brand2: #d4009f; --bg: #faf7fc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg);
+    font: 15px/1.55 "Segoe UI", Arial, sans-serif; color: var(--ink); padding: 16px; }
+  .card { width: 100%; max-width: 460px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 28px 26px;
+    box-shadow: 0 10px 30px rgba(60, 20, 80, .08); }
+  .logo { display: block; width: 150px; height: auto; margin: 0 0 22px; }
+  h1 { margin: 0 0 8px; font-size: 20px; }
+  p { margin: 0 0 14px; color: var(--muted); }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 6px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  button { font: 600 14px "Segoe UI", Arial, sans-serif; border-radius: 8px; padding: 10px 18px; cursor: pointer; border: 1px solid var(--brand); }
+  .p { background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; border: 0; }
+  .s { background: #fff; color: var(--brand); }
+  button:disabled { opacity: .55; cursor: default; }
+  .ok { color: #15803d; } .err { color: #b91c1c; }
+  .foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: #8b7aa0; }
+</style>
+</head>
+<body>
+<main class="card" id="card" aria-live="polite">
+  <img class="logo" id="logo" src="/auth/logo-email-light.png?v=2" alt="Rasumi">
+  <h1>Memuatkan…</h1>
+</main>
+<script>
+(function () {
+  var API = 'https://seqlkwdghibmsfkbuwqq.supabase.co/functions/v1/notify-unsubscribe';
+  var NAME = { tender: 'e-Tender', stock: 'amaran stok', grn: 'penerimaan stok (GRN)', system: 'amaran sistem', other: 'makluman Rasumi Apps' };
+  var t = new URLSearchParams(location.search).get('t') || '';
+  try { history.replaceState(null, '', location.pathname); } catch (e) { }   // keep the token out of the address bar / history
+  var card = document.getElementById('card');
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function head(cat) {
+    return '<img class="logo" src="/auth/' + (cat === 'tender' ? 'logo-email-tender.png?v=1' : 'logo-email-light.png?v=2') + '" alt="Rasumi">';
+  }
+  function foot() { return '<div class="foot">Rasumi Medipharma Sdn Bhd &middot; Makluman dalam Rasumi Apps dan WhatsApp tidak terjejas.</div>'; }
+  function call(action, cb) {
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, action: action }) })
+      .then(function (r) { return r.json(); }).then(cb)
+      .catch(function () { cb({ ok: false, reason: 'network' }); });
+  }
+  function show(d) {
+    if (!d.ok) {
+      card.innerHTML = head() + '<h1>Pautan tidak sah</h1><p class="err">' + (d.reason === 'network' ? 'Tiada sambungan. Cuba lagi sebentar.' : 'Pautan ini tidak sah atau sudah tamat. Gunakan pautan dalam e-mel terkini.') + '</p>' + foot();
+      return;
+    }
+    var name = NAME[d.category] || d.category;
+    if (d.unsubscribed) {
+      card.innerHTML = head(d.category) + '<span class="tag">' + esc(name) + '</span><h1 style="margin-top:12px">Anda telah berhenti langgan</h1>' +
+        '<p>' + (d.email ? esc(d.email) + ' ' : '') + 'tidak akan menerima e-mel ' + esc(name) + ' lagi.</p>' +
+        '<p>Tersilap tekan? Anda boleh melanggan semula bila-bila masa.</p>' +
+        '<div class="row"><button class="s" id="re">Langgan semula</button></div>' + foot();
+      document.getElementById('re').onclick = function () { this.disabled = true; this.textContent = 'Sebentar…'; call('resubscribe', show); };
+    } else {
+      card.innerHTML = head(d.category) + '<span class="tag">' + esc(name) + '</span><h1 style="margin-top:12px">Berhenti langgan e-mel ' + esc(name) + '?</h1>' +
+        '<p>' + (d.email ? esc(d.email) + ' ' : 'Anda ') + 'tidak akan menerima e-mel ' + esc(name) + ' lagi. E-mel kategori lain tidak terjejas.</p>' +
+        '<div class="row"><button class="p" id="go">Berhenti langgan</button></div>' + foot();
+      document.getElementById('go').onclick = function () { this.disabled = true; this.textContent = 'Sebentar…'; call('unsubscribe', show); };
+    }
+  }
+  if (!/^[0-9a-f]{36}$/.test(t)) { show({ ok: false }); return; }
+  call('info', show);
+})();
+</script>
+</body>
+</html>

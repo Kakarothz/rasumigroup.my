@@ -29,14 +29,21 @@
   function user(u) { return (data.users || []).filter(function (x) { return x.username.toLowerCase() === String(u).toLowerCase(); })[0]; }
   function initials(n) { return String(n || '?').replace(/[^A-Za-z0-9 ]/g, '').split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase() || '?'; }
   var COL = ['#7c3aed', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#ef4444', '#14b8a6', '#8b5cf6'];
+  var TYPE_CAT = { SYS_P1: ['system'], SYS_P2: ['system'], TENDER: ['tender'], PO: ['grn', 'stock'], ST: ['grn', 'stock'] };
+  var CAT_LABEL = { tender: 'e-Tender', stock: 'Stock', grn: 'GRN', system: 'System', other: 'Other' };
+  function unsubOf(u, type) {
+    var cats = TYPE_CAT[type] || [];
+    return (data.unsubscribed || []).filter(function (r) { return r.subject === String(u).toLowerCase() && cats.indexOf(r.category) >= 0; });
+  }
   function chip(u, removable, type) {
     var x = user(u) || { username: u, name: u };
+    var un = type ? unsubOf(u, type) : [];
     var c = COL[Math.abs(String(u).split('').reduce(function (a, ch) { return a + ch.charCodeAt(0); }, 0)) % COL.length];
     var miss = [];
     if (!x.wa) miss.push('no WhatsApp number');
     if (!x.email) miss.push('no e-mail');
     return '<span class="nn-chip" title="' + esc(x.username + (miss.length ? ' · ' + miss.join(', ') : '')) + '"><span class="nn-av" style="background:' + c + '">' + esc(initials(x.name)) + '</span>' + esc(x.name) +
-      (miss.length ? ' <span class="nn-dotw">•</span>' : '') + (removable ? '<button class="nn-x" data-rm="' + esc(type + '|' + u) + '" aria-label="Remove">×</button>' : '') + '</span>';
+      (miss.length ? ' <span class="nn-dotw">•</span>' : '') + (un.length ? ' <span class="nn-unsub" title="Unsubscribed from ' + esc(un.map(function (r) { return CAT_LABEL[r.category]; }).join(', ')) + ' e-mails on ' + esc(when(r0(un).at)) + '">UNSUBSCRIBED</span>' : '') + (removable ? '<button class="nn-x" data-rm="' + esc(type + '|' + u) + '" aria-label="Remove">×</button>' : '') + '</span>';
   }
   function tg(on, attr) { return '<button class="nn-tg' + (on ? ' on' : '') + '" ' + attr + ' role="switch" aria-checked="' + (on ? 'true' : 'false') + '"></button>'; }
 
@@ -85,13 +92,33 @@
     var pur = (data.users || []).filter(function (u) { return u.wa_purchaser; }), sto = (data.users || []).filter(function (u) { return u.wa_store; });
     var ro = function (code, name, desc, list) {
       return '<tr class="nn-ro"><td><span class="nn-sev s0">' + code + '</span> <b>' + name + '</b><div class="nn-desc">' + desc + '</div></td>' +
-        '<td>' + (list.length ? list.map(function (u) { return chip(u.username, false); }).join('') : '<span class="nn-muted">nobody switched on</span>') +
+        '<td>' + (list.length ? list.map(function (u) { return chip(u.username, false, code); }).join('') : '<span class="nn-muted">nobody switched on</span>') +
         '<div class="nn-desc">Set per user in Settings › App Users (WhatsApp column).</div></td><td colspan="2"><button class="nn-btn" data-open="users">Open App Users</button></td></tr>';
     };
     return '<table class="nn-t"><thead><tr><th style="width:30%">Alert type</th><th>Who gets it</th><th style="width:9%">WhatsApp</th><th style="width:8%">E-mail</th></tr></thead><tbody>' + rows +
       ro('PO', 'Purchasing', 'GRN ready / approval, delivery on hold, stock alerts, PO created.', pur) +
-      ro('ST', 'Store', 'Store receiving and stock messages.', sto) + '</tbody></table>' +
+      ro('ST', 'Store', 'Store receiving and stock messages.', sto) + '</tbody></table>' + unsubList() +
       '<div class="nn-note"><span class="nn-dotw">•</span> = missing WhatsApp number or e-mail: that person only gets the channels they have. Numbers are set in Settings › App Users. In-app alerts (Alerts, System Health) always show.</div>';
+  }
+
+  function r0(a) { return a[0] || {}; }
+  function unsubList() {
+    var u = data.unsubscribed || [];
+    return '<div class="nn-unsub-box"><div class="nn-sec-h">' + I('po/email_status', 16) + ' Unsubscribed from e-mail <span>' + u.length + '</span></div>' +
+      (u.length ? '<table class="nn-t"><tbody>' + u.map(function (r) {
+        var x = user(r.subject);
+        return '<tr><td><b>' + esc(x ? x.name : r.subject) + '</b> <span class="nn-muted">' + esc(r.email || r.subject) + '</span></td><td><span class="nn-unsub">' + esc(CAT_LABEL[r.category] || r.category) + '</span></td>' +
+          '<td class="nn-muted">' + esc(when(r.at)) + ' · ' + esc(r.via === 'one-click' ? 'Gmail unsubscribe button' : r.via === 'admin' ? 'admin' : 'link in the e-mail') + '</td>' +
+          '<td style="text-align:right"><button class="nn-btn" data-resub="' + esc(r.subject + '|' + r.category) + '">Subscribe again</button></td></tr>';
+      }).join('') + '</tbody></table>' : '<div class="nn-muted" style="padding:6px 0">Nobody has unsubscribed. Every alert e-mail has an unsubscribe link at the bottom.</div>') + '</div>';
+  }
+  function resub(btn) {
+    var c = sb(), p = btn.getAttribute('data-resub').split('|'); if (!c) return;
+    btn.disabled = true; btn.innerHTML = '<span class="r-spin"></span>';
+    c.rpc('admin_notify_resubscribe', { p_subject: p[0], p_category: p[1] }).then(function (r) {
+      if (r.error) { toast('Failed: ' + r.error.message, 'error'); btn.disabled = false; btn.textContent = 'Subscribe again'; return; }
+      toast('Subscribed again', 'success'); load(true);
+    });
   }
 
   function paneRules() {
@@ -123,6 +150,7 @@
     };
     var em = function (r) {
       if (!r.has_email) return '<span class="nn-muted">—</span>';
+      if (r.error === 'all recipients unsubscribed') return '<span class="nn-unsub">unsubscribed</span>';
       if (r.email_at && r.attempts > 0) return '<span class="nn-ok">sent</span>';
       if (!r.email_at && r.attempts > 0) return '<span class="nn-bad" title="' + esc(r.error || '') + '">retrying (' + r.attempts + ')</span>';
       return r.email_at ? '<span class="nn-muted">—</span>' : '<span class="nn-warn">waiting</span>';
@@ -200,6 +228,7 @@
       if ((b = t.closest('[data-sw]'))) { var q = b.getAttribute('data-sw').split('|'); draft[q[0]][q[1]] = !draft[q[0]][q[1]]; render(); return; }
       if (t.closest('[data-wa-on]')) { draft._wa_on = !draft._wa_on; render(); return; }
       if ((b = t.closest('[data-test]'))) { test(b.getAttribute('data-test')); return; }
+      if ((b = t.closest('[data-resub]'))) { resub(b); return; }
       if (t.closest('[data-open="users"]')) { o.remove(); if (window.rOpenAppUsersFromSettings) window.rOpenAppUsersFromSettings(); return; }
       if (t.id === 'nn-save') { save(); return; }
     });
