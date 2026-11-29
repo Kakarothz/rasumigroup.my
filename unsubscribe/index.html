@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ms">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Berhenti langgan e-mel · Rasumi</title>
+<title>Unsubscribe · Rasumi</title>
 <style>
   :root { --ink: #1d1028; --muted: #6b5a7e; --line: #ece4f3; --brand: #a100c9; --brand2: #d4009f; --bg: #faf7fc; }
   * { box-sizing: border-box; }
@@ -29,12 +29,12 @@
 <body>
 <main class="card" id="card" aria-live="polite">
   <img class="logo" id="logo" src="/auth/logo-email-light.png?v=2" alt="Rasumi">
-  <h1>Memuatkan…</h1>
+  <h1>Loading…</h1>
 </main>
 <script>
 (function () {
   var API = 'https://seqlkwdghibmsfkbuwqq.supabase.co/functions/v1/notify-unsubscribe';
-  var NAME = { tender: 'e-Tender', stock: 'amaran stok', grn: 'penerimaan stok (GRN)', system: 'amaran sistem', other: 'makluman Rasumi Apps' };
+  var NAME = { tender: 'e-Tender', stock: 'stock alert', grn: 'stock receiving (GRN)', system: 'system alert', other: 'notification' };
   var t = new URLSearchParams(location.search).get('t') || '';
   try { history.replaceState(null, '', location.pathname); } catch (e) { }   // keep the token out of the address bar / history
   var card = document.getElementById('card');
@@ -42,7 +42,7 @@
   function head(cat) {
     return '<img class="logo" src="/auth/' + (cat === 'tender' ? 'logo-email-tender.png?v=1' : 'logo-email-light.png?v=2') + '" alt="Rasumi">';
   }
-  function foot() { return '<div class="foot">Rasumi Medipharma Sdn Bhd &middot; Makluman dalam Rasumi Apps dan WhatsApp tidak terjejas.</div>'; }
+  function foot() { return '<div class="foot">Rasumi Medipharma Sdn Bhd &middot; Notifications in Rasumi Apps and WhatsApp are not affected.</div>'; }
   function call(action, cb) {
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, action: action }) })
       .then(function (r) { return r.json(); }).then(cb)
@@ -50,21 +50,21 @@
   }
   function show(d) {
     if (!d.ok) {
-      card.innerHTML = head() + '<h1>Pautan tidak sah</h1><p class="err">' + (d.reason === 'network' ? 'Tiada sambungan. Cuba lagi sebentar.' : 'Pautan ini tidak sah atau sudah tamat. Gunakan pautan dalam e-mel terkini.') + '</p>' + foot();
+      card.innerHTML = head() + '<h1>Invalid link</h1><p class="err">' + (d.reason === 'network' ? 'No connection. Please try again in a moment.' : 'This link is not valid any more. Use the link in your latest e-mail.') + '</p>' + foot();
       return;
     }
     var name = NAME[d.category] || d.category;
     if (d.unsubscribed) {
-      card.innerHTML = head(d.category) + '<span class="tag">' + esc(name) + '</span><h1 style="margin-top:12px">Anda telah berhenti langgan</h1>' +
-        '<p>' + (d.email ? esc(d.email) + ' ' : '') + 'tidak akan menerima e-mel ' + esc(name) + ' lagi.</p>' +
-        '<p>Tersilap tekan? Anda boleh melanggan semula bila-bila masa.</p>' +
-        '<div class="row"><button class="s" id="re">Langgan semula</button></div>' + foot();
-      document.getElementById('re').onclick = function () { this.disabled = true; this.textContent = 'Sebentar…'; call('resubscribe', show); };
+      card.innerHTML = head(d.category) + '<span class="tag">' + esc(name) + '</span><h1 style="margin-top:12px">You are unsubscribed</h1>' +
+        '<p>' + (d.email ? esc(d.email) + ' will' : 'You will') + ' no longer receive ' + esc(name) + ' e-mails.</p>' +
+        '<p>Clicked by mistake? You can subscribe again at any time.</p>' +
+        '<div class="row"><button class="s" id="re">Subscribe again</button></div>' + foot();
+      document.getElementById('re').onclick = function () { this.disabled = true; this.textContent = 'Please wait…'; call('resubscribe', show); };
     } else {
-      card.innerHTML = head(d.category) + '<span class="tag">' + esc(name) + '</span><h1 style="margin-top:12px">Berhenti langgan e-mel ' + esc(name) + '?</h1>' +
-        '<p>' + (d.email ? esc(d.email) + ' ' : 'Anda ') + 'tidak akan menerima e-mel ' + esc(name) + ' lagi. E-mel kategori lain tidak terjejas.</p>' +
-        '<div class="row"><button class="p" id="go">Berhenti langgan</button></div>' + foot();
-      document.getElementById('go').onclick = function () { this.disabled = true; this.textContent = 'Sebentar…'; call('unsubscribe', show); };
+      card.innerHTML = head(d.category) + '<span class="tag">' + esc(name) + '</span><h1 style="margin-top:12px">Unsubscribe from ' + esc(name) + ' e-mails?</h1>' +
+        '<p>' + (d.email ? esc(d.email) + ' will' : 'You will') + ' no longer receive ' + esc(name) + ' e-mails. Other e-mails are not affected.</p>' +
+        '<div class="row"><button class="p" id="go">Unsubscribe</button></div>' + foot();
+      document.getElementById('go').onclick = function () { this.disabled = true; this.textContent = 'Please wait…'; call('unsubscribe', show); };
     }
   }
   if (!/^[0-9a-f]{36}$/.test(t)) { show({ ok: false }); return; }
