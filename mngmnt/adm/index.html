@@ -402,11 +402,22 @@
                 }
             }
 
-            var { error } = await supa.auth.mfa.verify({
-                factorId:    _mfaFactorId,
-                challengeId: _mfaChallengeId,
-                code:        code
-            });
+            // Supabase rejects a verify that comes from a different IP than its challenge.
+            // The old flow created the challenge when the panel opened and verified much later, so an
+            // IP change in between (IPv4/IPv6 switch, VPN, second WAN line) blocked the login.
+            // Now: a fresh challenge right before each verify, and up to 2 retries on an IP mismatch.
+            var error = null;
+            for (var attempt = 0; attempt < 3; attempt++) {
+                var ch = await supa.auth.mfa.challenge({ factorId: _mfaFactorId });
+                if (ch.error || !ch.data) { error = ch.error || { message: 'Could not start the 2FA check.' }; break; }
+                _mfaChallengeId = ch.data.id;
+                var res = await supa.auth.mfa.verify({ factorId: _mfaFactorId, challengeId: _mfaChallengeId, code: code });
+                error = res.error;
+                if (!error || !/ip address/i.test(error.message || '')) break;
+            }
+            if (error && /ip address/i.test(error.message || '')) {
+                error = { message: 'Your internet address keeps changing (VPN / two connections / mobile data). Turn off the VPN or use one connection, then try again.' };
+            }
 
             if (error) {
                 mfaError.innerText = '[ERROR] ' + error.message;
