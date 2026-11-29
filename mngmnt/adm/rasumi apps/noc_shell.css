@@ -80,3 +80,16 @@
 .noc-help-t { font: 700 10px/1 Inter, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #ffb37a; margin: 10px 0 6px; }
 .noc-help ul { margin: 0; padding-left: 18px; } .noc-help li { margin: 3px 0; }
 .noc-help-f { margin-top: 10px; font-size: 10px; color: var(--rc-text-dim, #6b7280); }
+
+/* ── e-Tender summary strip (one compact row instead of stacked panels) ── */
+.et-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; margin: 0 0 10px; }
+.et-kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--rc-border); border-radius: 8px;
+  background: rgba(6,10,18,.62); backdrop-filter: blur(10px); min-width: 0; }
+.et-kpi b { font: 800 17px/1.1 Inter, sans-serif; color: var(--rc-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.et-kpi span { font-size: 10.5px; color: var(--rc-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.nh-msg { margin: 0 16px 6px; padding: 7px 12px; border-radius: 8px; background: rgba(46,229,157,.07); border: 1px solid rgba(46,229,157,.25); color: #9ff0cd; font-size: 11px; }
+.nh-al-why { margin-top: 4px; color: #c9d4e3; font-size: 11px; padding: 6px 9px; border-radius: 6px; background: rgba(255,255,255,.04); }
+.nh-al-r { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+.nh-res { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.nh-res .nh-ic { width: 14px; height: 14px; }

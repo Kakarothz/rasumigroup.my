@@ -18,11 +18,7 @@
     { id: 'ops', icon: 'fa-scroll', img: 'admin_monitor/logs', label: 'Logs & Alerts', hint: 'Log explorer, alerts, remote commands',
       tabs: [['r-logs', 'Log Explorer', 'img:admin_monitor/logs'], ['r-alerts', 'Alerts', 'img:admin_monitor/errors'], ['r-commands', 'Commands', 'img:admin/commands']] },
     { id: 'release', icon: 'fa-rocket', img: 'ui/update', label: 'Release', hint: 'Versions & rollout',
-      tabs: [['r-release', 'Release Mgmt', 'img:ui/update']] },
-    { id: 'settings', icon: 'fa-sliders', img: 'apps/settings', label: 'Settings', hint: 'Admins, users, staff, portals, display', superadmin: true,
-      tabs: [['fn:rOpenAdminsFromSettings', 'Admins', 'img:set_admins'], ['fn:rOpenAppUsersFromSettings', 'App Users', 'img:app_users'],
-             ['fn:rOpenStoreStaffFromSettings', 'Store Staff', 'img:set_store_staff'], ['fn:rOpenPortalsFromSettings', 'Supplier Portals & DocuShare', 'img:set_portals'],
-             ['fn:display', 'Display', 'img:profile_menu/appearance']] }
+      tabs: [['r-release', 'Release Mgmt', 'img:ui/update']] }
   ];
   /* nav badges that already exist in the old nav (kept hidden, still updated by app.js) */
   var BADGES = { 'r-renamer': 'r-nb-renamer', 'r-vibes': 'r-nb-vibes', 'r-vims': 'r-nb-vims', 'r-alerts': 'r-nb-alerts' };

@@ -6803,8 +6803,8 @@
   function _etSummary() {
     var s = _etData.stats || {}, src = _etData.sources || [], r = (_etData.runs || [])[0];
     var act = src.filter(function (x) { return x.active; }).length, bad = src.filter(function (x) { return x.active && x.last_error; }).length;
-    var chip = function (v, l, c) { return '<div class="r-panel" style="padding:10px 14px;margin:0;min-width:140px"><div style="font-size:20px;font-weight:800;' + (c ? 'color:' + c : '') + '">' + v + '</div><div style="font-size:11px;opacity:.7">' + l + '</div></div>'; };
-    $r('r-et-sum').innerHTML = '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
+    var chip = function (v, l, c) { return '<div class="et-kpi"><b' + (c ? ' style="color:' + c + '"' : '') + '>' + v + '</b><span>' + l + '</span></div>'; };
+    $r('r-et-sum').innerHTML = '<div class="et-kpis">' +
       chip(s.open || 0, 'open notices') + chip(s.relevant || 0, 'pharma / medical open') +
       chip(act + ' / ' + src.length, 'active sources') + chip(bad, 'failed last scan', bad ? '#f87171' : '') +
       chip(r ? _etAgo(r.finished_at || r.started_at) : 'never', 'last scan' + (r && r.host ? ' · ' + esc(r.host) : '')) +
