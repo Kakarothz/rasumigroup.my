@@ -1179,7 +1179,8 @@
       var p = document.getElementById('r-display-panel');
       var g = document.getElementById('r-gear-btn');
       if (d && !d.classList.contains('hidden')) d.classList.add('hidden');
-      if (n && !n.classList.contains('hidden') && !n.contains(ev.target)) n.classList.add('hidden');   // clicks inside the bell panel (Resolve, Unlock...) keep it open
+      // clicks inside the bell panel (Resolve, Unlock...) keep it open; a target that was re-rendered away (no longer in the page) counts as inside
+      if (n && !n.classList.contains('hidden') && !n.contains(ev.target) && document.documentElement.contains(ev.target)) n.classList.add('hidden');
       if (p && !p.classList.contains('hidden') && g && !g.contains(ev.target) && !p.contains(ev.target)) {
         p.classList.add('hidden');
       }
@@ -2558,9 +2559,9 @@
         (it.body ? '<div style="font-size:' + (big ? 11 : 9.5) + 'px;color:var(--text-muted);margin-top:1px;' + (big ? '' : 'white-space:normal') + '">' + esc(it.body) + '</div>' : '') +
         '<div style="display:flex;gap:6px;margin-top:4px;align-items:center">' +
         // only real actions (unlock_* / revoke_signup:) get a button; system alerts carry a hint text in "action"
-        (_ntDoable(it.action) ? '<button onclick="window._rNtAction(' + it.id + ')" style="background:' + col + ';color:#fff;border:0;border-radius:4px;padding:2px 9px;font-size:9.5px;font-weight:600;cursor:pointer">' + (String(it.action).indexOf('revoke_signup:') === 0 ? '<i class="fa-solid fa-user-xmark"></i> Revoke' : '<i class="fa-solid fa-lock-open"></i> Unlock') + '</button>'
+        (_ntDoable(it.action) ? '<button onclick="event.stopPropagation();window._rNtAction(' + it.id + ')" style="background:' + col + ';color:#fff;border:0;border-radius:4px;padding:2px 9px;font-size:9.5px;font-weight:600;cursor:pointer">' + (String(it.action).indexOf('revoke_signup:') === 0 ? '<i class="fa-solid fa-user-xmark"></i> Revoke' : '<i class="fa-solid fa-lock-open"></i> Unlock') + '</button>'
           : (it.action ? '<span style="font-size:9.5px;color:var(--text-muted);flex:1;min-width:0" title="' + esc(it.action) + '"><i class="fa-solid fa-wrench"></i> ' + esc(it.action) + '</span>' : '')) +
-        '<button onclick="window._rNtResolve(' + it.id + ')" style="background:none;border:1px solid var(--glass-border);color:var(--text-muted);border-radius:4px;padding:2px 8px;font-size:9.5px;cursor:pointer">Resolve</button>' +
+        '<button onclick="event.stopPropagation();window._rNtResolve(' + it.id + ')" style="background:none;border:1px solid var(--glass-border);color:var(--text-muted);border-radius:4px;padding:2px 8px;font-size:9.5px;cursor:pointer">Resolve</button>' +
         '</div></div>' +
         '<span style="font-size:9px;color:var(--text-muted);opacity:.7;flex-shrink:0">' + _ntAgo(it.created_at) + '</span></div>';
     }).join('');
