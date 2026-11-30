@@ -8,6 +8,14 @@
 - **Automatic checks:** e-Tender scanner silent, Store auto-sync stuck, PC offline queue, VIMS report sync, AutoCount AR not syncing.
 - **Settings › Notifications:** channel status and test sends, who gets P1 / P2 / e-Tender alerts, WhatsApp send window, delivery log, unsubscribed people with "Subscribe again".
 - **Live lists:** new alerts and rows slide in, resolved ones slide out (bell, Alerts, System Health, delivery log).
+- **Settings › Controlled items · JHEV:** the list of items that need JHEV approval (63 items at start). Switch an item on or off, or add one by its AutoCount code; every change is in the audit log. The "PO without Special Request" tab lists AutoCount POs for these items that did not come from a Special Request.
+- **System Health:** a P2 alert, "JHEV item ordered without Special Request", for live-book POs from 01/12/2026.
+- **Settings › App updates · no reinstall:**
+  - **Web patch**: pick the Rasumi Apps `src\web` folder, write what changed, and publish. Only new files are uploaded, by sha256. PCs on that exact version load the patch at their next start, or from the Reload bar. Each patch can be revoked.
+  - **App rules**: limits such as item code length, purchase UOM rate, JHEV upload size and Store password length. They take effect within 5 minutes.
+  - **Devices**: which patch each PC loaded, including any it rolled back.
+- **WhatsApp STOP:** anyone can reply STOP / UNSUBSCRIBE (or STOP TENDER / STOCK / GRN / SYSTEM) to stop WhatsApp alerts, and START to turn them on again. E-mail and in-app alerts are not affected. Settings › Notifications › Recipients lists who stopped, with "Turn on again", and marks them WA STOPPED.
+- **Controlled items › Discontinued:** items that stay active in AutoCount until their stock runs out, but are hidden from Stock Alert and cannot be ordered. Starts with Betaloc 50mg (B0200, 01010835). System Health raises a P2 alert, "Discontinued item ordered", if one is ordered in AutoCount.
 
 ### Changed
 - Feature icons and emoji use the Rasumi Apps image library.

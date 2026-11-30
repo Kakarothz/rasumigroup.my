@@ -38,12 +38,14 @@
   function chip(u, removable, type) {
     var x = user(u) || { username: u, name: u };
     var un = type ? unsubOf(u, type) : [];
+    var waOff = type ? (data.wa_optout || []).filter(function (r) { return String(r.username || '').toLowerCase() === String(u).toLowerCase() && (r.category === 'all' || (TYPE_CAT[type] || []).indexOf(r.category) >= 0); }) : [];
     var c = COL[Math.abs(String(u).split('').reduce(function (a, ch) { return a + ch.charCodeAt(0); }, 0)) % COL.length];
     var miss = [];
     if (!x.wa) miss.push('no WhatsApp number');
     if (!x.email) miss.push('no e-mail');
     return '<span class="nn-chip" title="' + esc(x.username + (miss.length ? ' · ' + miss.join(', ') : '')) + '"><span class="nn-av" style="background:' + c + '">' + esc(initials(x.name)) + '</span>' + esc(x.name) +
-      (miss.length ? ' <span class="nn-dotw">•</span>' : '') + (un.length ? ' <span class="nn-unsub" title="Unsubscribed from ' + esc(un.map(function (r) { return CAT_LABEL[r.category]; }).join(', ')) + ' e-mails on ' + esc(when(r0(un).at)) + '">UNSUBSCRIBED</span>' : '') + (removable ? '<button class="nn-x" data-rm="' + esc(type + '|' + u) + '" aria-label="Remove">×</button>' : '') + '</span>';
+      (miss.length ? ' <span class="nn-dotw">•</span>' : '') + (un.length ? ' <span class="nn-unsub" title="Unsubscribed from ' + esc(un.map(function (r) { return CAT_LABEL[r.category]; }).join(', ')) + ' e-mails on ' + esc(when(r0(un).at)) + '">UNSUBSCRIBED</span>' : '') +
+      (waOff.length ? ' <span class="nn-unsub" title="Replied STOP on WhatsApp ' + esc(when(r0(waOff).at)) + '">WA STOPPED</span>' : '') + (removable ? '<button class="nn-x" data-rm="' + esc(type + '|' + u) + '" aria-label="Remove">×</button>' : '') + '</span>';
   }
   function tg(on, attr) { return '<button class="nn-tg' + (on ? ' on' : '') + '" ' + attr + ' role="switch" aria-checked="' + (on ? 'true' : 'false') + '"></button>'; }
 
@@ -110,14 +112,27 @@
         return '<tr><td><b>' + esc(x ? x.name : r.subject) + '</b> <span class="nn-muted">' + esc(r.email || r.subject) + '</span></td><td><span class="nn-unsub">' + esc(CAT_LABEL[r.category] || r.category) + '</span></td>' +
           '<td class="nn-muted">' + esc(when(r.at)) + ' · ' + esc(r.via === 'one-click' ? 'Gmail unsubscribe button' : r.via === 'admin' ? 'admin' : 'link in the e-mail') + '</td>' +
           '<td style="text-align:right"><button class="nn-btn" data-resub="' + esc(r.subject + '|' + r.category) + '">Subscribe again</button></td></tr>';
-      }).join('') + '</tbody></table>' : '<div class="nn-muted" style="padding:6px 0">Nobody has unsubscribed. Every alert e-mail has an unsubscribe link at the bottom.</div>') + '</div>';
+      }).join('') + '</tbody></table>' : '<div class="nn-muted" style="padding:6px 0">Nobody has unsubscribed. Every alert e-mail has an unsubscribe link at the bottom.</div>') + '</div>' + waOptList();
+  }
+  /* WhatsApp: numbers that replied STOP / UNSUBSCRIBE (wa_optout) */
+  var WA_CAT = { all: 'All WhatsApp alerts', tender: 'e-Tender', stock: 'Stock', grn: 'GRN', system: 'System' };
+  function waOptList() {
+    var w = data.wa_optout || [];
+    return '<div class="nn-unsub-box"><div class="nn-sec-h">' + I('admin/announcement', 16) + ' Stopped WhatsApp <span>' + w.length + '</span></div>' +
+      (w.length ? '<table class="nn-t"><tbody>' + w.map(function (r) {
+        var x = r.username ? user(r.username) : null;
+        return '<tr><td><b>' + esc(x ? x.name : (r.username || 'Unknown number')) + '</b> <span class="nn-muted">+' + esc(r.phone) + '</span></td><td><span class="nn-unsub">' + esc(WA_CAT[r.category] || r.category) + '</span></td>' +
+          '<td class="nn-muted">' + esc(when(r.at)) + ' · ' + esc(r.via === 'admin' ? 'admin' : 'replied STOP on WhatsApp') + '</td>' +
+          '<td style="text-align:right"><button class="nn-btn" data-resub="wa|' + esc(r.phone + '|' + r.category) + '">Turn on again</button></td></tr>';
+      }).join('') + '</tbody></table>' : '<div class="nn-muted" style="padding:6px 0">Nobody has stopped WhatsApp alerts. People can reply STOP (or STOP TENDER / STOCK / GRN / SYSTEM) and START to turn them on again.</div>') + '</div>';
   }
   function resub(btn) {
     var c = sb(), p = btn.getAttribute('data-resub').split('|'); if (!c) return;
     btn.disabled = true; btn.innerHTML = '<span class="r-spin"></span>';
-    c.rpc('admin_notify_resubscribe', { p_subject: p[0], p_category: p[1] }).then(function (r) {
-      if (r.error) { toast('Failed: ' + r.error.message, 'error'); btn.disabled = false; btn.textContent = 'Subscribe again'; return; }
-      toast('Subscribed again', 'success'); load(true);
+    var call = p[0] === 'wa' ? c.rpc('admin_wa_resubscribe', { p_phone: p[1], p_category: p[2] }) : c.rpc('admin_notify_resubscribe', { p_subject: p[0], p_category: p[1] });
+    call.then(function (r) {
+      if (r.error) { toast('Failed: ' + r.error.message, 'error'); btn.disabled = false; btn.textContent = p[0] === 'wa' ? 'Turn on again' : 'Subscribe again'; return; }
+      toast(p[0] === 'wa' ? 'WhatsApp alerts on again' : 'Subscribed again', 'success'); load(true);
     });
   }
 
