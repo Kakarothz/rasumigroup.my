@@ -2451,8 +2451,8 @@
   function _ntCol(sev) { return sev === 'p1' ? 'var(--rc-red,#ef4444)' : sev === 'p2' ? 'var(--rc-warn,#f59e0b)' : 'var(--text-muted)'; }
 
   function _ntLoad(notify) {
-    if (!RS.supa) return;
-    RS.supa.rpc('rpc_notif_list', { p_limit: 60 }).then(function (r) {
+    if (!RS.supa) return Promise.resolve();
+    return RS.supa.rpc('rpc_notif_list', { p_limit: 60 }).then(function (r) {
       var d = r && r.data;
       if (!d || !d.success) return;
       var firstLoad = _nt.seen === null;
@@ -2467,8 +2467,20 @@
       _nt.seen = seen;
       _nt.items = d.items; _nt.unread = d.unread || 0; _nt.p1 = d.open_p1 || 0;
       updateAlertBadge();
-      if (RS.route === 'r-alerts') { var el = document.getElementById('r-nt-page'); if (el) _llSet(el, _ntRows(30, true)); }
+      _ntPagePaint();
     }).catch(function () { });
+  }
+
+  // Alerts page list + its "(n open)" title. While a resolved row is sliding out, a realtime reload must not replace the
+  // list under it (that cut the animation off): the repaint waits until the slide has finished.
+  function _ntTitleHtml() {
+    return _nt.items.length + ' open' + (_nt.p1 ? ', ' + _nt.p1 + ' critical' : '');
+  }
+  function _ntPagePaint() {
+    if (RS.route !== 'r-alerts') return;
+    if (_nt.sliding) { _nt.repaint = true; return; }
+    var el = document.getElementById('r-nt-page'); if (el) _llSet(el, _ntRows(30, true));
+    var t = document.getElementById('r-nt-count'); if (t) t.textContent = _ntTitleHtml();
   }
 
   function _ntStart() {
@@ -2505,7 +2517,7 @@
     var w = _nt.auto.wa_window || '24h';
     return '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--text-muted);padding:4px 10px">' +
       '<span title="4:40 pm, Mon-Fri. Off = the store staff key in their own receipts">Auto key-in</span>' + chips +
-      '<span style="margin-left:auto">WhatsApp window</span><select onclick="event.stopPropagation()" onchange="window._rWaWin(this.value)" style="font-size:11px">' +
+      '<span style="margin-left:auto">WhatsApp window</span><select class="r-filter-sel sm" onclick="event.stopPropagation()" onchange="window._rWaWin(this.value)">' +
       [['24h', '24 hours'], ['12h', '12 h (8am-8pm)'], ['9h', '9 h (8am-5pm)']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === w ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
   }
   function _ntAutoPaint() { var el = document.getElementById('r-nt-auto'); if (el) el.innerHTML = _ntAutoHtml(); }
@@ -2570,7 +2582,15 @@
   }
 
   // Row slides out to the right, then collapses; the bell panel stays open.
-  function _ntSlideOut(id, done) { _rowSlide('[data-nt="' + id + '"]', done); }
+  function _ntSlideOut(id, done) {
+    _nt.sliding = (_nt.sliding || 0) + 1;
+    _rowSlide('[data-nt="' + id + '"]', function () {
+      // the slid rows stay collapsed (0 height) until the list is repainted below, so nothing jumps back
+      _nt.sliding = Math.max(0, _nt.sliding - 1);
+      done();
+      if (!_nt.sliding && _nt.repaint) { _nt.repaint = false; _ntPagePaint(); }
+    });
+  }
   function _rowSlide(sel, done) {
     var rows = document.querySelectorAll(sel);
     if (!rows.length) { done(); return; }
@@ -2612,12 +2632,25 @@
   };
   window._rNtResolve = function (id) {
     var req = RS.supa.rpc('rpc_notif_resolve', { p_ids: [id] });
-    _ntSlideOut(id, function () { _ntDropLocal(id); req.then(function () { _ntLoad(); }, function () { _ntLoad(); }); });
+    _ntSlideOut(id, function () {
+      _ntDropLocal(id);
+      var t = document.getElementById('r-nt-count'); if (t) t.textContent = _ntTitleHtml();
+      req.then(function (r) {
+        if (r && r.error) rToast('Could not resolve: ' + r.error.message, 'error', 4000);
+        _ntLoad();
+      }, function () { rToast('Could not resolve the notification', 'error', 4000); _ntLoad(); });
+    });
   };
   window._rNtReadAll = function () { RS.supa.rpc('rpc_notif_mark_read', { p_ids: null }).then(function () { _ntLoad(); }); };
   window._rNtResolveAll = function () {
     if (!window.confirm('Resolve all open notifications?')) return;
-    RS.supa.rpc('rpc_notif_resolve', { p_ids: null }).then(function () { _ntLoad(); });
+    var ids = _nt.items.map(function (x) { return x.id; });
+    var req = RS.supa.rpc('rpc_notif_resolve', { p_ids: null });
+    _nt.sliding = (_nt.sliding || 0) + 1;                // every open row slides out together, then the list repaints
+    _rowSlide(ids.map(function (i) { return '[data-nt="' + i + '"]'; }).join(',') || '[data-nt="-"]', function () {
+      _nt.sliding = Math.max(0, _nt.sliding - 1); _nt.repaint = false;
+      req.then(function () { _ntLoad(); }, function () { _ntLoad(); });
+    });
   };
 
   function _updateNotifDropdown() {
@@ -7064,7 +7097,7 @@
       '<select id="po-o-br" class="r-filter-input" onchange="rPoOrdersRender()"><option value="">All branches</option><option>TNB</option><option>FVKL</option><option>FVT</option><option>FVL</option><option>FVG</option><option>RSA</option></select>' +
       '<select id="po-o-ds" class="r-filter-input" onchange="rPoOrdersRender()"><option value="">DocuShare: all</option><option value="ok">Filed OK</option><option value="failed">Failed</option><option value="none">Not filed</option></select>' +
       '<select id="po-o-iss" class="r-filter-input" onchange="rPoOrdersRender()"><option value="">All orders</option><option value="issues">Issues only</option></select>' +
-      '<button class="r-btn-sm" onclick="rPoTab(\'orders\')">Refresh</button></div></div>' +
+      '<button class="r-btn-sm" onclick="rPoTab(\'orders\')"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>' +
       '<div id="po-o-kpi"></div>' +
       '<div id="po-o-count" style="font-size:11px;color:#6B7A8F;margin:6px 0 8px"></div>' +
       '<div id="po-o-tbl">' + _poLoading() + '</div>' +
@@ -7239,7 +7272,7 @@
       '<div class="r-filter-bar">' +
       '<input id="po-d-q" class="r-filter-input" placeholder="Search PO / branch / item" oninput="rPoDeliveryRender()" style="width:220px">' +
       '<select id="po-d-kind" class="r-filter-input" onchange="rPoDeliveryRender()"><option value="">All</option><option value="open">Open only</option><option value="do_pending">DO requested, not sent</option><option value="no_do">TNB delivered, no DO requested</option><option value="completed">Completed (invoice downloaded)</option><option value="inv_wait">DKSH delivered, invoice not downloaded</option><option value="inv_bad">Invoice rejected / not verified</option></select>' +
-      '<button class="r-btn-sm" onclick="rPoTab(\'delivery\')">Refresh</button></div></div>' +
+      '<button class="r-btn-sm" onclick="rPoTab(\'delivery\')"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>' +
       '<div id="po-d-count" style="font-size:11px;color:#6B7A8F;margin-bottom:8px"></div><div id="po-d-tbl">' + _poLoading() + '</div></div>';
     RS.supa.rpc('po_admin_delivery', { p_limit: 2000 }).then(function (res) {
       if (res.error) return _poErr($r('po-d-tbl'), res.error);
@@ -7370,7 +7403,7 @@
   var _poGOpen = {}, _poGGroups = {};
   function _poGmail(body) {
     body.innerHTML = '<div class="r-panel"><div class="r-panel-hdr"><h3><i class="fa-solid fa-envelope-circle-check"></i> Gmail Connections &amp; 2FA</h3>' +
-      '<div class="r-filter-bar"><button class="r-btn-sm" onclick="rPoTab(\'gmail\')">Refresh</button></div></div>' +
+      '<div class="r-filter-bar"><button class="r-btn-sm" onclick="rPoTab(\'gmail\')"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>' +
       '<div class="r-info-box"><i class="fa-solid fa-circle-info"></i><div><strong>Unlock</strong> clears an email-code lockout. <strong>Reset 2FA</strong> disables TOTP/email 2FA and deletes recovery codes so the purchaser can set it up again. <strong>Revoke</strong> removes the Gmail link; the purchaser must reconnect. Secrets and tokens are never shown here.</div></div>' +
       '<div id="po-g-tbl">' + _poLoading() + '</div></div>';
     RS.supa.rpc('po_admin_gmail_list', {}).then(function (res) {
@@ -7532,7 +7565,7 @@
   var _ppMachine = '';
   function _poPortalPanel() {
     return '<div class="r-panel" style="margin-bottom:14px"><div class="r-panel-hdr"><h3><i class="fa-solid fa-plug-circle-check"></i> Supplier Portals</h3>' +
-      '<div class="r-filter-bar"><button class="r-btn-sm" onclick="rPoLoadPortalStatus()">Refresh</button></div></div>' +
+      '<div class="r-filter-bar"><button class="r-btn-sm" onclick="rPoLoadPortalStatus()"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>' +
       '<div class="r-info-box"><i class="fa-solid fa-circle-info"></i><div>Connection overview. Use the plug icon to test a login on the admin PC (app must be open). To add a portal or change URL / ID / password, go to Settings → Supplier Portals.</div></div>' +
       '<div id="po-portal-status" style="margin-top:10px">' + _poLoading() + '</div></div>';
   }
@@ -8186,7 +8219,7 @@
       '</div>' +
       '<div class="r-panel">' +
       '<div class="r-panel-hdr"><h3><i class="fa-solid fa-envelope-circle-check"></i> Recent Activity</h3>' +
-      '<div class="r-filter-bar"><button class="r-btn-sm" onclick="rLoadPoAutoEmailActivity()">Refresh</button></div></div>' +
+      '<div class="r-filter-bar"><button class="r-btn-sm" onclick="rLoadPoAutoEmailActivity()"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>' +
       '<div id="r-po-activity"><div class="r-loading"><span class="r-spin"></span> Loading…</div></div>' +
       '</div>';
     window.rLoadPoAutoEmailActivity();
@@ -11530,24 +11563,24 @@
       '<div class="r-panel-hdr">' +
       '<h3><i class="fa-solid fa-triangle-exclamation"></i> Active Alerts</h3>' +
       '<div class="r-filter-bar">' +
-      '<select class="r-filter-sel" id="ae-app-filter">' +
+      '<select class="r-filter-sel" id="ae-app-filter" onchange="rLoadAppErrors()" title="App errors: app">' +
       '<option value="">All Apps</option>' + appOpts +
       '</select>' +
-      '<select class="r-filter-sel" id="ae-fix-filter">' +
+      '<select class="r-filter-sel" id="ae-fix-filter" onchange="rLoadAppErrors()" title="App errors: status">' +
       '<option value="unfixed">Unfixed Only</option>' +
       '<option value="">All (incl. Fixed)</option>' +
       '<option value="fixed">Fixed Only</option>' +
       '</select>' +
-      '<button class="r-btn-sm" onclick="rLoadAppErrors()">Refresh Errors</button>' +
+      '<button class="r-btn-sm" id="r-alerts-refresh" onclick="rAlertsRefresh(this)" title="Reload every list on this page"><i class="fa-solid fa-rotate"></i> Refresh</button>' +
       '</div>' +
       '</div>';
 
     // ── PERSISTENT ADMIN NOTIFICATIONS ──
     html += '<div class="r-alert-section"><div class="r-alert-section-title ' + (_nt.p1 ? 'err' : 'warn') + '">' +
-      '<i class="fa-solid fa-bell"></i> Admin Notifications (' + _nt.items.length + ' open' + (_nt.p1 ? ', ' + _nt.p1 + ' critical' : '') + ')' +
+      '<i class="fa-solid fa-bell"></i> Admin Notifications (<span id="r-nt-count">' + _ntTitleHtml() + '</span>)' +
       '<span id="r-nt-wa" style="margin-left:auto;display:inline-flex">' + _ntWaHtml() + '</span></div>' +
       '<div id="r-nt-auto">' + _ntAutoHtml() + '</div>' +
-      '<div id="r-nt-page">' + _ntRows(30, true) + '</div></div>';
+      '<div id="r-nt-page" data-ll="1">' + _ntRows(30, true) + '</div></div>';
 
     // ── SYSTEM ALERTS (proactive monitoring) ──
     if (_sysAlerts.length > 0) {
@@ -11592,15 +11625,57 @@
     html += '<div class="r-alert-section">' +
       '<div class="r-alert-section-title err"><i class="fa-solid fa-circle-exclamation"></i> App Errors — All 7 Apps ' +
       '(<span id="ae-count">' + RS.unresolvedAppErrors + '</span> unfixed)</div>' +
-      '<div id="ae-results"><div class="r-empty">Click "Refresh Errors" to load</div></div>' +
+      '<div id="ae-results"><div class="r-loading"><span class="r-spin"></span> Loading…</div></div>' +
       '</div>';
 
     html += '</div>'; // close r-panel
     view.innerHTML = html;
 
-    // Load VIBES skipped docs
+    // Load every list on open (App errors used to wait for a click)
     _loadVibesSkipped();
+    window.rLoadAppErrors();
   }
+
+  // Every other "Refresh" button (PO Mailer tabs, portal status, fleet, e-Tender ...): the icon spins and the button is
+  // disabled from the click until its panel has re-rendered (min 0.5 s, max 15 s), so all Refresh buttons behave alike.
+  if (!window._rRefreshSpin) {
+    window._rRefreshSpin = true;
+    document.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest && e.target.closest('#rasumi-container button.r-btn-sm');
+      // buttons with an id run their own busy state (Alerts page, device health): left alone
+      if (!b || b.id || b.disabled || b.getAttribute('data-spin')) return;
+      if (!/^\s*Refresh\b/i.test(b.textContent || '')) return;
+      var ic = b.querySelector('.fa-rotate');
+      if (!ic) { b.insertAdjacentHTML('afterbegin', '<i class="fa-solid fa-rotate"></i> '); ic = b.querySelector('.fa-rotate'); }
+      var area = b.closest('.r-panel') || $r('r-view-area') || document.body, t0 = Date.now(), done = false, mo;
+      b.setAttribute('data-spin', '1'); ic.classList.add('fa-spin');
+      setTimeout(function () { if (!done) b.disabled = true; }, 0);        // after the button's own onclick has run
+      function stop() {
+        if (done) return; done = true; if (mo) mo.disconnect();
+        setTimeout(function () { ic.classList.remove('fa-spin'); b.disabled = false; b.removeAttribute('data-spin'); }, Math.max(0, 500 - (Date.now() - t0)));
+      }
+      try { mo = new MutationObserver(function (list) { if (list.some(function (m) { return !b.contains(m.target); })) stop(); }); mo.observe(area, { childList: true, subtree: true }); } catch (x) { }
+      setTimeout(stop, 15000);
+    }, true);
+  }
+
+  // One Refresh for the whole Alerts page: notifications, store settings, WhatsApp switch, VIBES skipped docs, app
+  // errors. The button spins and is disabled until every list is back, the same as the other Refresh buttons.
+  window.rAlertsRefresh = function (btn) {
+    btn = btn || $r('r-alerts-refresh');
+    if (btn && btn.disabled) return;
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-rotate fa-spin"></i> Refreshing'; }
+    var vs = $r('vs-results'); if (vs) vs.innerHTML = '<div class="r-loading"><span class="r-spin"></span> Loading…</div>';
+    _ntWaLoad();
+    var t0 = Date.now();
+    var jobs = [_ntLoad(), _loadVibesSkipped(), window.rLoadAppErrors()].map(function (p) { return Promise.resolve(p).catch(function () { }); });
+    Promise.all(jobs).then(function () {
+      setTimeout(function () {               // keep the spin visible for at least 0.5 s so a fast reload still shows
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Refresh'; }
+        rToast('Alerts refreshed', 'success', 1800);
+      }, Math.max(0, 500 - (Date.now() - t0)));
+    });
+  };
 
   // Metadata for each skip category
   var _SKIP_META = {
@@ -11635,7 +11710,7 @@
     var box = document.getElementById('vs-results');
     var cnt = document.getElementById('vs-count');
     if (!box) return;
-    RS.supa.from('vibes_errors')
+    return RS.supa.from('vibes_errors')
       .select('*')
       .in('error_type', ['amount_unresolved', 'folder_not_found', 'row_skip_portal_lag', 'batch_skip'])
       .eq('resolved', false)
@@ -11712,9 +11787,7 @@
             '<i class="fa-solid fa-server" style="font-size:10px;color:var(--neon-cyan,#E8956F)"></i>' +
             '<span style="font-size:12px;font-weight:600;color:var(--neon-cyan,#E8956F)">' + esc(host) + '</span>' +
             '<span style="font-size:11px;color:var(--text-muted)">' + totalDev + ' item(s)</span>' +
-            '<select id="vdsel-' + devKey + '" style="margin-left:auto;font-size:11px;' +
-            'background:rgba(15,15,25,0.95);border:1px solid rgba(255,255,255,0.18);border-radius:4px;' +
-            'color:var(--rc-text,#f9fafb);padding:2px 6px;height:24px;cursor:pointer;outline:none">' +
+            '<select id="vdsel-' + devKey + '" class="r-filter-sel sm" style="margin-left:auto">' +
             dropOpts +
             '</select>' +
             '<button class="r-btn-sm" onclick="rClearDeviceByType(this,\'' + devKey + '\')">' + _ico('ui/clear') + ' Clear All</button>' +
@@ -12161,7 +12234,7 @@
     if (fixFilter) supaQ = supaQ.eq('fix_status', fixFilter);
     if (appFilter) supaQ = supaQ.eq('app_name', appFilter);
 
-    supaQ.then(function (res) {
+    return supaQ.then(function (res) {
       if (res.error) { box.innerHTML = errBox(res.error.message); return; }
       var docs = (res.data || []).map(function (d) {
         return Object.assign({ _id: d.id, _host: d.hostname }, d);

@@ -1,5 +1,17 @@
 # Changelog
 
+## [v11.1] - 2026-12-01
+
+### Changed
+- **Alerts › Refresh** (was "Refresh Errors") reloads the whole page: admin notifications, WhatsApp / store settings, VIBES skipped docs and app errors. The button spins and is disabled until everything is back.
+- App errors load when the page opens; the app / status filters reload on change.
+- Every other Refresh button (PO Mailer tabs, portal status, fleet, e-Tender) has the same icon, spins and is disabled until its list is back.
+- One dropdown style everywhere (same chevron, height and colours as the filter bar), including the WhatsApp window and the VIBES device filter.
+
+### Fixed
+- Resolve on the Alerts page: the row slides out again. A live reload no longer replaces the list in the middle of the slide, and the "(n open)" count updates.
+- Resolve all: every open row slides out together.
+
 ## [v11.0] - 2026-11-30
 
 ### Added
