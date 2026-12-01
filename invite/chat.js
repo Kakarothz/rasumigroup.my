@@ -1,7 +1,7 @@
 /* Rasumi Agent · guided support chat on the invitation page
    - topics and follow-up questions are quick-reply buttons inside the conversation
-   - every final answer asks "Did this solve it?" -> Yes: 1-5 stars (saved) / No: leave a message for IT
-   - "Contact IT" is always one tap away; the message is e-mailed to support@rasumi.com.my (reply goes to the user)
+   - every final answer asks "Did this solve it?" -> Yes: 1-5 stars (saved) / No: leave a message for Support
+   - "Contact Support" is always one tap away; the message is e-mailed to support@rasumi.com.my (reply goes to the user)
    - typed questions are matched to the knowledge base (EN + BM); anything outside Rasumi Apps gets a firm "out of scope"
    - agents answers show the real last run of each agent (invite-download action "agents")
    Backend: invite-download edge function (same invitation token + device key as the page). */
@@ -83,7 +83,7 @@
   function bump() { clearTimeout(idleT); if (started) idleT = setTimeout(onIdle, 5 * 60 * 1000); }
   function onIdle() {
     var ta = el.ms && el.ms.querySelector('.ra-form textarea');
-    if (busy || (ta && ta.value.trim())) return bump();      // never lose a message being written to IT
+    if (busy || (ta && ta.value.trim())) return bump();      // never lose a message being written to Support
     resetChat(true);
   }
   function resetChat(collapse) {
@@ -144,7 +144,7 @@
     el = { fab: fab, w: w, ms: w.querySelector('.ra-ms'), input: w.querySelector('.ra-in input'), form: w.querySelector('.ra-in') };
     fab.onclick = open;
     w.querySelector('.ra-close').onclick = close;
-    w.querySelector('.ra-it').onclick = function () { if (!busy) { userSay(T('Contact IT', 'Hubungi IT')); showNode('it'); } };
+    w.querySelector('.ra-it').onclick = function () { if (!busy) { userSay(T('Contact Support', 'Hubungi Support')); showNode('it'); } };
     w.querySelector('.ra-lang').onclick = function () { LANG = LANG === 'en' ? 'ms' : 'en'; ls.set('ra_chat_lang', LANG); labels(); };
     w.querySelector('.ra-new').onclick = function () { if (busy) return; resetChat(false); started = true; greet(); };
     el.form.onsubmit = function (e) { e.preventDefault(); typed(); };
@@ -155,8 +155,8 @@
   function labels() {
     el.fab.title = T('Ask Rasumi Agent', 'Tanya Rasumi Agent'); el.fab.setAttribute('aria-label', el.fab.title);
     el.w.querySelector('.ra-on').textContent = T('Online', 'Online');
-    el.w.querySelector('.ra-itl').textContent = 'IT';
-    el.w.querySelector('.ra-it').title = T('Leave a message for IT', 'Tinggalkan mesej untuk IT');
+    el.w.querySelector('.ra-itl').textContent = 'Support';
+    el.w.querySelector('.ra-it').title = T('Leave a message for Support', 'Tinggalkan mesej untuk Support');
     el.w.querySelector('.ra-new').title = T('Start again', 'Mula semula');
     el.w.querySelector('.ra-lang').innerHTML = LANG === 'en' ? '<b>EN</b>&nbsp;|&nbsp;BM' : 'EN&nbsp;|&nbsp;<b>BM</b>';
     el.input.placeholder = T('Type a question about Rasumi Apps…', 'Taip soalan tentang Rasumi Apps…');
@@ -219,7 +219,7 @@
     });
     el.ms.appendChild(w); scroll(); return w;
   }
-  function itChip() { return { label: T('Contact IT', 'Hubungi IT'), cls: 'ra-it', go: function () { userSay(T('Contact IT', 'Hubungi IT')); showNode('it'); } }; }
+  function itChip() { return { label: T('Contact Support', 'Hubungi Support'), cls: 'ra-it', go: function () { userSay(T('Contact Support', 'Hubungi Support')); showNode('it'); } }; }
   function menuChip() { return { label: T('‹ Main menu', '‹ Menu utama'), cls: 'ra-mut', go: function () { userSay(T('Main menu', 'Menu utama')); topics(); } }; }
 
   // ---------------------------------------------------------------- flow
@@ -277,7 +277,7 @@
           call({ action: 'rate', topic: lastTopic, question: lastQ, resolved: resolved, stars: s, ticket_no: ticket || '', lang: LANG, ai: lastAI });
           userSay('★'.repeat(s));
           agentSay(s >= 4 ? T('Thank you for the ' + s + '-star rating! Anything else about Rasumi Apps?', 'Terima kasih atas rating ' + s + ' bintang! Ada apa-apa lagi tentang Rasumi Apps?')
-                          : T('Thank you for the feedback. We will use it to improve. Would you like to tell IT more?', 'Terima kasih atas maklum balas. Kami akan gunakan untuk penambahbaikan. Mahu beritahu IT dengan lebih lanjut?'),
+                          : T('Thank you for the feedback. We will use it to improve. Would you like to tell Support more?', 'Terima kasih atas maklum balas. Kami akan gunakan untuk penambahbaikan. Mahu beritahu Support dengan lebih lanjut?'),
             function () { quick(s >= 4 ? [menuChip()] : [itChip(), menuChip()]); });
         };
         w.appendChild(b);
@@ -288,22 +288,22 @@
   }
   function notSolved() {
     call({ action: 'rate', topic: lastTopic, question: lastQ, resolved: false, lang: LANG, ai: lastAI });
-    agentSay(V('notsolved', ['Sorry about that. Let IT take a look: leave a message and IT will reply to your e-mail as soon as possible, or pick another question.',
-                             'Sorry it did not help. IT can look into it for you: leave them a message and they will reply by e-mail, or try another question.',
-                             'Thanks for telling me. The quickest next step is a message to IT; they reply to your e-mail. Or pick another question.'],
-                            ['Maaf tentang itu. Biar IT semak: tinggalkan mesej dan IT akan membalas ke e-mel {you} secepat mungkin, atau pilih soalan lain.',
-                             'Maaf, belum selesai lagi. IT boleh tolong semak: tinggalkan mesej dan mereka akan balas melalui e-mel, atau cuba soalan lain.',
-                             'Terima kasih beritahu. Langkah paling cepat ialah hantar mesej kepada IT; mereka akan balas ke e-mel {you}. Atau pilih soalan lain.']),
-      function () { quick([{ label: T('Leave a message for IT', 'Tinggalkan mesej untuk IT'), cls: 'ra-it', go: function () { userSay(T('Leave a message for IT', 'Tinggalkan mesej untuk IT')); ticketForm(); } }, menuChip()]); });
+    agentSay(V('notsolved', ['Sorry about that. Let Support take a look: leave a message and Support will reply to your e-mail as soon as possible, or pick another question.',
+                             'Sorry it did not help. Support can look into it for you: leave them a message and they will reply by e-mail, or try another question.',
+                             'Thanks for telling me. The quickest next step is a message to Support; they reply to your e-mail. Or pick another question.'],
+                            ['Maaf tentang itu. Biar Support semak: tinggalkan mesej dan Support akan membalas ke e-mel {you} secepat mungkin, atau pilih soalan lain.',
+                             'Maaf, belum selesai lagi. Support boleh tolong semak: tinggalkan mesej dan mereka akan balas melalui e-mel, atau cuba soalan lain.',
+                             'Terima kasih beritahu. Langkah paling cepat ialah hantar mesej kepada Support; mereka akan balas ke e-mel {you}. Atau pilih soalan lain.']),
+      function () { quick([{ label: T('Leave a message for Support', 'Tinggalkan mesej untuk Support'), cls: 'ra-it', go: function () { userSay(T('Leave a message for Support', 'Tinggalkan mesej untuk Support')); ticketForm(); } }, menuChip()]); });
   }
   function ticketForm() {
     var f = document.createElement('div'); f.className = 'ra-form';
     var cat = '';
-    f.innerHTML = '<label>' + T('TO', 'KEPADA') + '</label><div class="ra-to">IT · support@rasumi.com.my</div>' +
+    f.innerHTML = '<label>' + T('TO', 'KEPADA') + '</label><div class="ra-to">Support · support@rasumi.com.my</div>' +
       '<label>' + T('REPLY GOES TO', 'BALASAN KE') + '</label><div class="ra-to">' + esc((info && info.email) || '-') + '</div>' +
       '<label>' + T('WHAT IS IT ABOUT?', 'TENTANG APA?') + '</label><div class="ra-cats"></div>' +
       '<label>' + T('YOUR MESSAGE', 'MESEJ ANDA') + '</label><textarea maxlength="4000"></textarea><div class="ra-err" hidden></div>' +
-      '<div class="ra-act"><button type="button" class="ra-btn ra-sec">' + T('Cancel', 'Batal') + '</button><button type="button" class="ra-btn">' + T('Send to IT', 'Hantar kepada IT') + '</button></div>';
+      '<div class="ra-act"><button type="button" class="ra-btn ra-sec">' + T('Cancel', 'Batal') + '</button><button type="button" class="ra-btn">' + T('Send to Support', 'Hantar kepada Support') + '</button></div>';
     var cats = f.querySelector('.ra-cats'), ta = f.querySelector('textarea'), err = f.querySelector('.ra-err');
     ta.placeholder = T('Describe the problem. Include any error message you see.', 'Terangkan masalah. Sertakan mesej ralat jika ada.');
     KB.CATS.forEach(function (c) {
@@ -320,15 +320,15 @@
       bs[0].disabled = bs[1].disabled = true; ta.disabled = true; bs[1].textContent = T('Sending…', 'Menghantar…');
       call({ action: 'ticket', category: cat, message: msg, lang: LANG, transcript: transcript.slice(-30) }).then(function (r) {
         if (!r || !r.ok) {
-          bs[0].disabled = bs[1].disabled = false; ta.disabled = false; bs[1].textContent = T('Send to IT', 'Hantar kepada IT');
-          err.textContent = r && r.reason === 'limit' ? T('You have sent the daily limit of messages. IT will reply to the earlier ones.', 'Anda sudah mencapai had mesej harian. IT akan membalas mesej terdahulu.')
+          bs[0].disabled = bs[1].disabled = false; ta.disabled = false; bs[1].textContent = T('Send to Support', 'Hantar kepada Support');
+          err.textContent = r && r.reason === 'limit' ? T('You have sent the daily limit of messages. Support will reply to the earlier ones.', 'Anda sudah mencapai had mesej harian. Support akan membalas mesej terdahulu.')
             : T('Could not send right now. Try again, or e-mail support@rasumi.com.my.', 'Tidak dapat dihantar sekarang. Cuba lagi, atau e-mel support@rasumi.com.my.');
           err.hidden = false; return;
         }
         f.remove(); userSay(msg);
         lastQ = 'Ticket ' + r.ticket_no;
-        agentSay(T('Your message is with IT. Reference <b>' + esc(r.ticket_no) + '</b>. IT will reply to <b>' + esc((info && info.email) || '') + '</b> as soon as possible' + (r.emailed ? '; a copy is in your inbox.' : '.'),
-                   'Mesej anda telah dihantar kepada IT. Rujukan <b>' + esc(r.ticket_no) + '</b>. IT akan membalas ke <b>' + esc((info && info.email) || '') + '</b> secepat mungkin' + (r.emailed ? '; salinan ada dalam inbox anda.' : '.')),
+        agentSay(T('Your message is with Support. Reference <b>' + esc(r.ticket_no) + '</b>. Support will reply to <b>' + esc((info && info.email) || '') + '</b> as soon as possible' + (r.emailed ? '; a copy is in your inbox.' : '.'),
+                   'Mesej anda telah dihantar kepada Support. Rujukan <b>' + esc(r.ticket_no) + '</b>. Support akan membalas ke <b>' + esc((info && info.email) || '') + '</b> secepat mungkin' + (r.emailed ? '; salinan ada dalam inbox anda.' : '.')),
           function () { rateAsk(null, r.ticket_no); });
       });
     };
@@ -516,7 +516,7 @@
       if (YES.test(nt.trim()) && !STILL.test(nt)) { awaitSolved = false; open.remove(); return rateAsk(true); }
       if (NO.test(nt.trim()) || STILL.test(nt)) { awaitSolved = false; open.remove(); return notSolved(); }
     }
-    // "still not working" right after an answer -> hand over to IT instead of repeating it
+    // "still not working" right after an answer -> hand over to Support instead of repeating it
     if (lastQ && STILL.test(nt) && rank(text).every(function (x) { return x.s < 5; })) { awaitSolved = false; return notSolved(); }
     if (open) open.remove();
     if (other) return agentSay('I can reply in <b>English</b> or <b>Bahasa Melayu</b>. Please type your question in English or Malay, or pick a topic below.', function () {

@@ -13,7 +13,7 @@ a{color:inherit}
 .wrap{max-width:1200px;margin:0 auto;padding:0 28px}
 /* nav */
 .top{display:flex;align-items:center;justify-content:space-between;height:68px;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:10px}.brand img{height:28px}.brand b{font-size:21px;font-weight:700;letter-spacing:-.3px}
+.brand{display:flex;align-items:flex-end;gap:10px}.brand img{height:28px;display:block}.brand b{font-size:27px;line-height:1;font-weight:800;letter-spacing:-.6px;color:var(--mag);margin:0 0 -3px -8px}.brand .tag{align-self:center}
 .brand .tag{font-size:11px;color:var(--mut2);border:1px solid var(--line2);border-radius:6px;padding:2px 7px;margin-left:6px;letter-spacing:.4px}
 .who{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--mut)}
 .who .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:999px;padding:5px 12px;background:rgba(255,255,255,.03)}

@@ -30,10 +30,10 @@
   function show(id) { ['v-load', 'v-err', 'v-open'].forEach(function (v) { $(v).hidden = v !== id; }); }
   var REASON = {
     invalid: ['This link is not available', 'The link is not valid. Open the button in your invitation e-mail again.'],
-    expired: ['This invitation has expired', 'Ask IT to send you a new invitation.'],
+    expired: ['This invitation has expired', 'Ask Support to send you a new invitation.'],
     used: ['You have already signed up', 'Open Rasumi Apps on your PC and sign in with your e-mail.'],
-    revoked: ['This link is no longer valid', 'A newer invitation may have been sent. Check your e-mail or ask IT.'],
-    other_device: ['This invitation is open on another computer', 'For your security it works on the PC where it was first downloaded. If you changed PC, ask IT to reset your invitation.'],
+    revoked: ['This link is no longer valid', 'A newer invitation may have been sent. Check your e-mail or ask Support.'],
+    other_device: ['This invitation is open on another computer', 'For your security it works on the PC where it was first downloaded. If you changed PC, ask Support to reset your invitation.'],
     server: ['Something went wrong', 'Please try again in a moment.']
   };
   function fail(r) {
@@ -114,7 +114,7 @@
           $('dl').classList.add('on');
           var a = $('st2'), c = $('st3'); a.classList.remove('now'); a.classList.add('done'); a.querySelector('.d').textContent = '✓'; a.querySelector('.ob-s').textContent = 'Done'; c.classList.add('now'); c.querySelector('.ob-s').textContent = 'Now'; document.querySelector('.onb').classList.add('p2');
         } else if (r && r.reason === 'download_limit') {
-          $('dl-err').textContent = 'This invitation has reached its download limit. Ask IT to reset it.'; $('dl-err').hidden = false;
+          $('dl-err').textContent = 'This invitation has reached its download limit. Ask Support to reset it.'; $('dl-err').hidden = false;
         } else if (r && r.reason === 'not_windows') {
           $('dl-err').textContent = 'Rasumi Apps is for Windows PCs. Open this invitation e-mail on your PC to download.'; $('dl-err').hidden = false;
         } else if (r && r.reason === 'no_installer') {
