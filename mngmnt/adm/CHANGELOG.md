@@ -14,6 +14,9 @@
 
 - **App Users › WhatsApp alerts:** "Store alerts" can be switched on for any user (was Super Admin only); staff get the GRN alerts of the branch in their Store Portal profile. A new "Receives on WhatsApp" box lists exactly which messages the user gets, and updates as the switches change, with a warning when the number or the Store Portal profile is missing.
 
+- **Header:** "Rasumiapps" wordmark (Rasumi logo + "apps" in magenta), same as the invitation page.
+- **App Users:** a card shows "Signed up on <PC> · from <shared ID>" when the account was made from a PC's shared ID.
+
 ### Fixed
 - Resolve on the Alerts page: the row slides out again. A live reload no longer replaces the list in the middle of the slide, and the "(n open)" count updates.
 - Resolve all: every open row slides out together.

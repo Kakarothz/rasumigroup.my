@@ -738,9 +738,8 @@
       // ── TOP NAVIGATION (Identical to VIMS) ──
       '<nav class="top-nav" style="z-index: 9999;">',
       '  <div class="nav-brand">',
-      '    <div class="brand-icon"><img src="../assets/icon.png" style="width:32px;height:32px;object-fit:contain;display:block;"></div>',
       '    <div class="brand-text">',
-      '      <h1>RASUMI APPS</h1>',
+      '      <h1 class="r-wordmark" aria-label="Rasumi Apps"><img src="assets/rasumi_wordmark.png?v=1" alt="Rasumi"><b>apps</b></h1>',
       '      <span>ADMIN CONSOLE</span>',
       '    </div>',
       '    <div class="nav-status-chips">',
@@ -14318,7 +14317,7 @@
         ((wr && Array.isArray(wr.data)) ? wr.data : []).forEach(function (w) { _huWa[String(w.username || '').toLowerCase()] = w; });
       }, function () { _huWa = {}; });
     }).then(function () {
-      return RS.supa.from('users').select('username,role,status,allowed_apps,store_branch,account_type,email,display_name,full_name,department_id,invite_status,auth_id,store_access,google_ok,microsoft_ok,avatar_url,ops_access,failed_login_count,last_login_utc,privilege').order('username');
+      return RS.supa.from('users').select('username,role,status,allowed_apps,store_branch,account_type,email,display_name,full_name,department_id,invite_status,auth_id,store_access,google_ok,microsoft_ok,avatar_url,ops_access,failed_login_count,last_login_utc,privilege,signup_host,signup_from').order('username');
     }).then(function (res) {
       if (res.error) throw new Error(res.error.message);
       _huUsers = res.data || [];
@@ -14369,6 +14368,7 @@
         var _lastLg = u.last_login_utc ? new Date(u.last_login_utc).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Never';
         row += '<div class="rh-umeta">' + '<span title="User ID (log-in name)"><i class="fa-regular fa-user"></i> ' + esc(uname) + '</span>'
           + ((u.display_name || '').trim() && (u.display_name || '').trim() !== _ttl ? '<span title="Nickname shown in the app (what we call the user)"><i class="fa-regular fa-face-smile"></i> ' + esc(u.display_name) + '</span>' : '') + (u.email ? '<span><i class="fa-regular fa-envelope"></i> ' + esc(u.email) + '</span>' : '') + (u.department_id ? '<span><i class="fa-regular fa-building"></i> ' + esc(_HU_DP_NAME[u.department_id] || u.department_id) + '</span>' : '') +
+          (u.signup_from || u.signup_host ? '<span title="Signed up from a PC that normally used this shared ID: same role and apps"><i class="fa-solid fa-laptop-code"></i> Signed up' + (u.signup_host ? ' on ' + esc(u.signup_host) : '') + (u.signup_from ? ' · from ' + esc(u.signup_from) : '') + '</span>' : '') +
           '<span title="Last login"><i class="fa-regular fa-clock"></i> ' + esc(_lastLg) + '</span>' +
           '<span title="Failed logins since the last successful login"' + (_fails ? ' style="color:#f59e0b"' : '') + '><i class="fa-solid fa-triangle-exclamation"></i> ' + _fails + ' failed</span></div>';
         row += '</div><div class="rh-uside">';

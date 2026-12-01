@@ -1680,3 +1680,9 @@
 .rh-warecv li span { color: var(--rc-text-dim, #9ca3af); }
 .rh-warecv-none { color: var(--rc-text-dim, #9ca3af); }
 .rh-warecv-w { margin-top: 6px; color: #fbbf24; }
+
+/* Header wordmark (01/12/2026, same as the invitation page): Rasumi logo + "apps" in magenta, one word */
+.top-nav .brand-text h1.r-wordmark { display: flex; align-items: flex-end; gap: 0; margin: 0; line-height: 1; letter-spacing: 0; }
+.top-nav .brand-text h1.r-wordmark img { height: 22px; width: auto; display: block; }
+.top-nav .brand-text h1.r-wordmark b { font: 800 21px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: -.5px; color: #e0218a; margin: 0 0 -2px 7px; text-transform: none; }
+@media (max-width: 760px) { .top-nav .brand-text h1.r-wordmark img { height: 16px; } .top-nav .brand-text h1.r-wordmark b { font-size: 15px; } }

@@ -4,15 +4,15 @@
 - **Store and purchasing**: branch stock, Store Portal, Special Request and PO Mailer linked to AutoCount.
 - **Claims**: Vibes Agent sends claim documents to JHEV.
 - **Tenders**: e-Tender watches public tender portals and reminds the team before closing dates.
-- **Management**: Admin Monitor and Insights reports for BOD, Accounts and HR.
+- **Management**: Admin Monitor, and Insights for top management.
 - **Alerts**: notification bell, e-mail and WhatsApp for stock, deliveries and tenders.
 In the background, automation runs on its own: it pulls the data from VIMS and AutoCount for every branch, fills in documents and keeps everything up to date, so staff do less manual work. You only see the apps your role needs.
 
 ### Who uses it?  [b_who]
-Rasumi staff who are invited by the developer: HQ claim and document teams, branch counters and pharmacists, purchasers, the tender team, Accounts, HR and the Board (BOD). Each person signs in with their own account, so the app shows the right tools and credits the work to the right person.
+Rasumi staff who are invited by the developer: HQ claim and document teams, branch counters and pharmacists, purchasers, the tender team, Accounts, HR and top management. Each person signs in with their own account, so the app shows the right tools and credits the work to the right person.
 
 ### Which apps will I see?  [b_role]
-It depends on the role and branch set by management. For example a branch counter sees Scanify and Store Portal, a purchaser sees PO Mailer, the tender team sees e-Tender, and BOD, Accounts and HR see Insights. If an app you need is missing after you sign in, use **Leave a message for Support** and say which app.
+It depends on the role and branch set by management. For example a branch counter sees Scanify and Store Portal, a purchaser sees PO Mailer, the tender team sees e-Tender, and top management sees Insights. If an app you need is missing after you sign in, use **Leave a message for Support** and say which app.
 
 ### Why should I use it?  [b_why]
 Less manual work and fewer mistakes: files are named and split for you, stock and POs come straight from AutoCount, claims are tracked DO by DO, and your work is recorded under your name. Everything is in one app instead of many folders, portals and spreadsheets.
@@ -125,8 +125,8 @@ Uploads claim documents into the JHEV claim (tuntutan) on the Vibes portal, DO b
 ### Admin Monitor  [p_admin]
 For admins: machines running Rasumi Apps, activity logs, errors and their fixes, all in one place.
 
-### Insights (BOD, Accounts, HR)  [p_exec]
-For the Board and Accounts: sales, medicine cost and margin, collections, purchases and what customers owe; the **JHEV claims** tracker (every DO month: issued, sent, paid, carried forward); branch operations; and staff workload and KPI measured against each branch's own normal. Reports export to PDF and Excel. Insights opens only for people given the **BOD**, **Accounts** or **HR** privilege, and each one sees the parts that privilege allows.
+### Insights (top management)  [p_exec]
+**Insights** is the management dashboard and reports for **top management**. The figures refresh on their own from the company systems, and reports can be saved as PDF and Excel. It opens only for people given top management access, and each person sees only the part their access allows. This page does not show or describe company figures.
 
 ### Settings  [p_settings]
 Your account, your way: sign-in methods (password, Google, Microsoft), two-step verification, light / dark / auto theme, and signing out other devices.
@@ -166,8 +166,8 @@ Ah, the agents! Yes, Rasumi Apps has **20 of them** working quietly in the backg
 - **AutoCount Bridge**: Keeps every AutoCount book in sync: invoices, DOs, POs, GRNs, payments, customer ageing and the audit trail.
 - **Vibes Agent**: Uploads claim documents into JHEV claims on the Vibes portal and records each DO it sends.
 - **Store Sync**: Keeps Store Portal stock, transfers, bin card and stock counts in step across branches.
-- **Finance Snapshot**: Every 10 minutes: sales, medicine cost, collections, supplier payments, JHEV billed and paid, and ageing per branch.
-- **Workload & KPI**: Builds each staff member's daily work from VIMS, AutoCount, Rasumi Apps and Store Portal, links names to staff IDs, and works out monthly station and KPI.
+- **Finance Snapshot**: Keeps the top management figures up to date every 10 minutes.
+- **Work Records**: Records each person's work in Rasumi Apps so it is credited to the right name.
 - **JHEV Claim Tracker**: Every 10 minutes: each DO from issued → sent to JHEV → paid, with balances carried to the next month until done.
 - **Report Builder**: Builds the Insights reports (PDF and Excel) when someone presses Generate report.
 - **Reorder Planner**: Every night: a suggested minimum and maximum stock for every item, used by the Stock Alert.
@@ -297,7 +297,7 @@ I can pass your question to Support. Leave a message here and Support will reply
 Support replies by e-mail as soon as possible during office hours. Your message has a reference number (RA-…) and a copy goes to your inbox; reply to that e-mail to add details.
 
 ### Company figures and staff data  [secret]
-Sorry, this page cannot see or share company data such as sales, costs, claim amounts, prices, stock levels, staff KPI or staff lists. Those figures are only inside Rasumi Apps for staff whose role allows it (for example the **Insights** app for BOD and Accounts). If you need access, use **Leave a message for Support**.
+Sorry, this page cannot see or share company data such as sales, costs, claim amounts, prices, stock levels, staff KPI or staff lists. Those figures are only inside Rasumi Apps for staff whose role allows it (for example the **Insights** app for top management). If you need access, use **Leave a message for Support**.
 
 ### Facts about this invitation page
 - Rasumi Agent is the assistant on the Rasumi Apps invitation page (invite.rasumigroup.my).

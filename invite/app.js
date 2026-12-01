@@ -62,7 +62,7 @@
   }
 
   var isWindows = /Windows NT/i.test(navigator.userAgent) && !/Windows Phone/i.test(navigator.userAgent);
-  var ROLE = { VIEWER: 'Staff', OPERATOR: 'Operator', BRANCH_USER: 'Branch user', DEPT_ADMIN: 'Department admin', BOD: 'Board', ADMIN: 'Admin', SUPER_ADMIN: 'Super admin', PHARMACIST: 'Pharmacist' };
+  var ROLE = { VIEWER: 'Staff', OPERATOR: 'Operator', BRANCH_USER: 'Branch user', DEPT_ADMIN: 'Department admin', BOD: 'Top management', ADMIN: 'Admin', SUPER_ADMIN: 'Super admin', PHARMACIST: 'Pharmacist' };
   var APP = {
     'PO Mailer': ['po_mailer', 'PO Mailer'], 'PO Auto Email': ['po_mailer', 'PO Mailer'], 'Store Management': ['store_portal', 'Store Management'],
     'Renamer HQ': ['renamer', 'PDF Renamer'], 'FV Branch': ['renamer', 'PDF Renamer'], 'PDF Splitter': ['splitter', 'PDF Splitter'], 'Scanify': ['scanify', 'Scanify']

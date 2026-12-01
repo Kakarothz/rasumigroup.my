@@ -13,7 +13,7 @@ a{color:inherit}
 .wrap{max-width:1200px;margin:0 auto;padding:0 28px}
 /* nav */
 .top{display:flex;align-items:center;justify-content:space-between;height:68px;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:flex-end;gap:10px}.brand img{height:28px;display:block}.brand b{font-size:27px;line-height:1;font-weight:800;letter-spacing:-.6px;color:var(--mag);margin:0 0 -3px -8px}.brand .tag{align-self:center}
+.brand{display:flex;align-items:flex-end;gap:10px}.brand img{height:28px;display:block}.brand b{font-size:27px;line-height:1;font-weight:800;letter-spacing:-.6px;color:var(--mag);margin:0 0 -3px -3px}.brand .tag{align-self:center}
 .brand .tag{font-size:11px;color:var(--mut2);border:1px solid var(--line2);border-radius:6px;padding:2px 7px;margin-left:6px;letter-spacing:.4px}
 .who{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--mut)}
 .who .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:999px;padding:5px 12px;background:rgba(255,255,255,.03)}
@@ -419,3 +419,15 @@ footer .ft-ct .soc{gap:16px;align-self:flex-end}
 .soc-i:hover small{color:#fff}
 .soc-i:hover .soc-b{transform:translateY(-3px) scale(1.05)}
 @media(max-width:640px){footer .ft-ct{align-items:flex-start;text-align:left;margin-top:8px}footer .ft-ct .soc{align-self:flex-start}}
+/* "What's new" cards open their workflow map (01/12/2026) */
+.nc[data-flow]{cursor:pointer;transition:border-color .2s,transform .2s,background .2s}
+.nc[data-flow]:hover,.nc[data-flow]:focus-visible{border-color:var(--mag);transform:translateY(-2px);outline:none}
+.nc-go{display:inline-block;margin-top:10px;font-size:12px;font-weight:600;color:var(--mag2);opacity:.85}
+.nc[data-flow]:hover .nc-go{opacity:1}
+.fm{position:fixed;inset:0;z-index:300;background:rgba(5,2,10,.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px}
+.fm[hidden]{display:none}
+.fm-p{position:relative;width:min(1120px,100%);max-height:calc(100vh - 48px);overflow:auto;background:var(--bg2);border:1px solid var(--line2);border-radius:18px;padding:8px 34px 26px}
+.fm-p .ch{border-top:0;padding-top:26px}
+.fm-x{position:absolute;top:12px;right:14px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line2);background:transparent;color:var(--tx);font-size:22px;line-height:1;cursor:pointer;z-index:2}
+.fm-x:hover{border-color:var(--mag)}
+@media(max-width:560px){.fm{padding:10px}.fm-p{padding:6px 14px 18px}}

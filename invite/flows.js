@@ -61,6 +61,69 @@ var APPS=[
  E:[['r','b'],['v','b'],['t','b'],['k','b'],['b','o'],['b','q'],['q','pa','yes'],['sr','pu']],
  R:[{p:['r','b','o'],c:'Deliveries received straight onto the bin card'},{p:['v','b','q','pa'],c:'Counter sales lower stock; below the minimum it appears in Stock Alert'},{p:['t','b','o'],c:'Transfers update both branches at once'},{p:['sr','pu'],c:'Special requests go straight to the purchaser',a:1}]}
 ];
+
+/* Maps opened from the "What's new" cards (Owner 01/12/2026). Same renderer, shown in a pop-up; nothing sensitive. */
+var NEW=[
+{id:'tn',name:'e-Tender',ic:'sec_invite',who:'Tender team',h:320,
+ prob:'Tenders were found by <b>checking many government portals by hand</b>, one site at a time. Closing dates, briefings and addenda were tracked in <b>notes and chat groups</b>, and some were noticed too late.',
+ lead:'<em>Every portal is checked for you, twice a day, and the team is reminded before it matters.</em>',
+ N:{a:[70,160,'Public portals','ePerolehan · MyProcurement…','in'],b:[240,160,'Scan','8 am and 2 pm','step'],c:[410,160,'Medicine / medical?','Keywords + our catalogue','q'],
+    d:[580,80,'New tender','E-mailed to the team','step'],x:[580,250,'Other tenders','Listed, no alert','hold'],e:[750,80,'Read notice','Documents · briefing · items','step'],
+    f:[920,80,'Bid / no bid','PIC · costing · approval','out'],g:[920,230,'Reminders','3 · 1 · 0 days before closing','out']},
+ E:[['a','b'],['b','c'],['c','d','yes'],['c','x','no','no'],['d','e'],['e','f'],['f','g']],
+ R:[{p:['a','b','c','d','e','f','g'],c:'A medicine tender is found, read, decided and reminded before closing'},{p:['a','b','c','x'],c:'Not medicine or medical: kept in the list without an alert',a:1}]},
+{id:'in',name:'Insights',ic:'sec_account',who:'Top management',h:290,
+ prob:'Management figures were <b>put together by hand from several systems</b>, so they were late and hard to compare.',
+ lead:'<em>The figures refresh by themselves and are shown only to those who are allowed to see them.</em>',
+ N:{a:[70,145,'Company systems','VIMS · AutoCount · Vibes','in'],b:[260,145,'Agents refresh','Every 10 minutes','step'],c:[450,145,'Authorised?','Top management access','q'],
+    d:[660,70,'Dashboards','Always up to date','step'],e:[870,70,'Reports','PDF and Excel','out'],f:[660,225,'Not shown','No access, no figures','hold']},
+ E:[['a','b'],['b','c'],['c','d','yes'],['d','e'],['c','f','no','no']],
+ R:[{p:['a','b','c','d','e'],c:'Data refreshed on its own; authorised people see dashboards and reports'},{p:['a','b','c','f'],c:'Without top management access nothing is shown',a:1}]},
+{id:'gr',name:'Automatic GRN',ic:'store_portal',who:'Store · Pharmacists',h:320,
+ prob:'Every delivery was <b>checked against the PO on paper</b>, then the GRN was <b>keyed into AutoCount by hand</b>. Wrong prices and short deliveries were found weeks later.',
+ lead:'<em>The invoice is checked first; staff only confirm what arrived.</em>',
+ N:{a:[70,160,'Supplier invoice','For a delivered PO','in'],b:[240,160,'Auto check','PO · price · quantity','step'],c:[410,160,'Matches?','Invoice vs AutoCount','q'],
+    d:[580,80,'Store checks','Receive · part · reject','step'],h:[580,250,'Held','Purchaser is told','hold'],e:[750,80,'Pharmacist approves','One tap','step'],
+    f:[920,80,'GRN in AutoCount','Created by itself','step'],g:[920,230,'Bin card','Stock updated','out']},
+ E:[['a','b'],['b','c'],['c','d','yes'],['c','h','no','no'],['d','e'],['e','f'],['f','g']],
+ R:[{p:['a','b','c','d','e','f','g'],c:'Clean invoice: checked, approved, GRN created and stock updated'},{p:['a','b','c','h'],c:'Something does not match: held before anything is received',a:1}]},
+{id:'wa',name:'WhatsApp alerts',ic:'settings',who:'Purchasers · Store · Tender team',h:320,
+ prob:'Stock, deliveries and deadlines were <b>followed up by phone and chat</b>, and people had to keep opening the app to check.',
+ lead:'<em>The job comes to you, and one reply gets it done.</em>',
+ N:{a:[70,160,'Something happens','Low stock · delivery · tender','in'],b:[240,160,'Who should know?','Role · branch · switches','step'],c:[410,160,'Replied STOP?','Their choice','q'],
+    d:[580,80,'WhatsApp','Official Rasumi number','step'],s:[580,250,'Bell and e-mail','No WhatsApp','hold'],e:[750,80,'One reply','VIEW LIST · RECEIVE','step'],f:[920,80,'Done in the app','List · GRN · PO','out']},
+ E:[['a','b'],['b','c'],['c','d','no'],['c','s','yes','no'],['d','e'],['e','f']],
+ R:[{p:['a','b','c','d','e','f'],c:'The right person gets the message and finishes it with one reply'},{p:['a','b','c','s'],c:'Someone replied STOP: the bell and e-mail still tell them',a:1}]},
+{id:'jh',name:'Special Request',ic:'store_portal',who:'Pharmacists',h:320,
+ prob:'Some medicines need a <b>JHEV approval</b> and some are <b>no longer sold</b>, but requests for them still reached the purchaser and had to be sent back.',
+ lead:'<em>The request is checked the moment it is made.</em>',
+ N:{a:[70,165,'Special Request','Pharmacist picks the item','in'],b:[250,165,'Item check','JHEV list · discontinued','q'],c:[450,60,'Normal item','Sent on','step'],
+    d:[450,165,'Needs JHEV','Approval letter attached','step'],x:[450,275,'Discontinued','Cannot be ordered','hold'],e:[660,165,'Purchaser','Confirms the PO','step'],f:[870,165,'AutoCount PO','Signed and stamped','out']},
+ E:[['a','b'],['b','c'],['b','d'],['b','x','','no'],['c','e'],['d','e'],['e','f']],
+ R:[{p:['a','b','c','e','f'],c:'Normal item: straight to the purchaser and into a PO'},{p:['a','b','d','e','f'],c:'JHEV item: the approval letter travels with the request'},{p:['a','b','x'],c:'Discontinued item: stopped before it is ordered',a:1}]},
+{id:'up',name:'Updates',ic:'settings',who:'Everyone',h:290,
+ prob:'A new version meant <b>downloading and installing again on every PC</b>, so some PCs stayed on old versions.',
+ lead:'<em>Fixes reach every PC on their own.</em>',
+ N:{a:[70,145,'Rasumi Apps','On start or while open','in'],b:[250,145,'Anything new?','Checked by itself','q'],c:[450,65,'Small fix','Screens only','step'],
+    d:[450,225,'New version','Bigger change','step'],e:[660,65,'Reload bar','One click','step'],f:[660,225,'Updates itself','Settings kept','step'],g:[870,145,'Up to date','Nothing to reinstall','out']},
+ E:[['a','b'],['b','c'],['b','d'],['c','e'],['e','g'],['d','f'],['f','g']],
+ R:[{p:['a','b','c','e','g'],c:'A small fix loads with one click on the Reload bar'},{p:['a','b','d','f','g'],c:'A new version installs itself the next time the app opens'}]},
+{id:'nb',name:'Notification bell',ic:'settings',who:'Everyone',h:290,
+ prob:'Deliveries, requests and POs were <b>passed on by message</b>, and anything sent while the app was closed was easy to miss.',
+ lead:'<em>Everything you need to act on waits in one place.</em>',
+ N:{a:[80,65,'Delivered','Supplier delivery','in'],b:[80,145,'Special Request','From a pharmacist','in'],c:[80,225,'PO ready','From Stock Alert','in'],
+    d:[330,145,'Who should know?','Your role and apps','step'],e:[560,145,'Bell','Even if the app was closed','step'],f:[780,145,'Open it','Straight to the item','step'],g:[950,145,'Resolved','Slides away','out']},
+ E:[['a','d'],['b','d'],['c','d'],['d','e'],['e','f'],['f','g']],
+ R:[{p:['a','d','e','f','g'],c:'A delivery reaches the people who need it'},{p:['b','d','e','f','g'],c:'A special request reaches the purchaser'},{p:['c','d','e','f','g'],c:'A PO ready for sending appears in the bell'}]},
+{id:'ag',name:'Rasumi Agent',ic:'settings',who:'On this page',h:300,
+ prob:'Questions about installing and signing in <b>waited for someone to reply</b>.',
+ lead:'<em>Answers straight away, and a person when you need one.</em>',
+ N:{a:[70,150,'Your question','English or BM','in'],b:[250,150,'Picked or typed?','From the list or your words','q'],c:[450,70,'Set answer','Same every time','step'],
+    d:[450,230,'Rasumi Agent','Reads the conversation','step'],e:[660,150,'Solved?','Yes or no','q'],f:[870,70,'Rate it','1 to 5 stars','out'],g:[870,230,'Support','Replies by e-mail','hold']},
+ E:[['a','b'],['b','c','list'],['b','d','typed'],['c','e'],['d','e'],['e','f','yes'],['e','g','no','no']],
+ R:[{p:['a','b','c','e','f'],c:'A question from the list gets its set answer'},{p:['a','b','d','e','f'],c:'A typed question is answered in your own conversation'},{p:['a','b','d','e','g'],c:'Not solved: your message goes to Support',a:1}]}
+];
+var SRC={};APPS.concat(NEW).forEach(function(a){SRC[a.id]=JSON.parse(JSON.stringify(a))});
 var NS='http://www.w3.org/2000/svg',W=150,H=46;
 var ICO={};
 function mk(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
@@ -90,9 +153,9 @@ function dpathV(A,B){
  return 'M'+x1+' '+y1+' C'+x1+' '+my+' '+x2+' '+my+' '+x2+' '+y2}
 var host=document.getElementById('chs'),idx=document.getElementById('idx');
 idx.innerHTML=APPS.map(function(a){return '<a href="#'+a.id+'">'+a.name.replace(' & Store Portal','')+'</a>'}).join('');
-APPS.forEach(function(a){
- var s=document.createElement('section');s.className='ch';s.id=a.id;
- s.innerHTML='<div class="hd"><img src="'+(ICO[a.ic]||('assets/icons/'+a.ic+'.webp'))+'" alt=""><div><div class="n">'+a.n+'</div><h3>'+a.name+(a.who?'<span class="for">'+a.who+'</span>':'')+'</h3></div></div>'+
+function build(a,host,sid){
+ var s=document.createElement('section');s.className='ch';s.id=sid||a.id;
+ s.innerHTML='<div class="hd"><img src="'+(ICO[a.ic]||('assets/icons/'+a.ic+'.webp'))+'" alt="" onerror="this.style.visibility=\'hidden\'"><div>'+(a.n?'<div class="n">'+a.n+'</div>':'')+'<h3>'+a.name+(a.who?'<span class="for">'+a.who+'</span>':'')+'</h3></div></div>'+
   '<p class="prob"><span class="k">The problem</span>'+a.prob+'</p><p class="lead">'+a.lead+'</p><div class="map"></div><div class="cap"><i></i><span></span></div>';
  host.appendChild(s);
  if(VERT)verticalise(a);
@@ -105,7 +168,8 @@ APPS.forEach(function(a){
   mk('rect',{'class':'b',x:n[0]-W/2,y:n[1]-H/2,width:W,height:H,rx:n[4]==='q'?8:23},g);tx(g,n[0],n[1]-2,n[2]);tx(g,n[0],n[1]+13,n[3],'s');a._n[k]=g});
  a._halo=mk('circle',{r:13,'class':'halo',filter:'url(#gl)',cx:-50,cy:-50},PG);a._pk=mk('circle',{r:5,'class':'pk',cx:-50,cy:-50},PG);
  a._cap=s.querySelector('.cap');a._sec=s;
-});
+}
+APPS.forEach(function(a){build(a,host)});
 var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function run(a){if(a._on)return;a._on=1;var ri=0;
  function route(){if(!a._vis){a._on=0;return}
@@ -127,4 +191,23 @@ function run(a){if(a._on)return;a._on=1;var ri=0;
 var io=new IntersectionObserver(function(es){es.forEach(function(e){var a=APPS.filter(function(x){return x._sec===e.target})[0];a._vis=e.isIntersecting;if(e.isIntersecting){run(a);
  idx.querySelectorAll('a').forEach(function(l){l.classList.toggle('on',l.getAttribute('href')==='#'+a.id)})}})},{threshold:.35});
 APPS.forEach(function(a){io.observe(a._sec)});
+
+/* "What's new" cards -> the matching map in a pop-up */
+var fm=null,cur=null,lastFocus=null;
+function closeFlow(){if(!fm||fm.hidden)return;if(cur)cur._vis=false;cur=null;fm.hidden=true;document.body.style.overflow='';if(lastFocus)lastFocus.focus()}
+function openFlow(id){var d=SRC[id];if(!d)return;
+ if(!fm){fm=document.createElement('div');fm.className='fm';fm.hidden=true;fm.setAttribute('role','dialog');fm.setAttribute('aria-modal','true');
+  fm.innerHTML='<div class="fm-p am"><button type="button" class="fm-x" aria-label="Close">&times;</button><div class="fm-b"></div></div>';document.body.appendChild(fm);
+  fm.addEventListener('click',function(e){if(e.target===fm||e.target.closest('.fm-x'))closeFlow()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFlow()})}
+ if(cur)cur._vis=false;
+ var a=JSON.parse(JSON.stringify(d));a.n='';if(VERT)verticalise(a);
+ var b=fm.querySelector('.fm-b');b.innerHTML='';lastFocus=document.activeElement;
+ fm.hidden=false;document.body.style.overflow='hidden';
+ build(a,b,'fm-'+id);a._vis=true;cur=a;run(a);fm.querySelector('.fm-x').focus()}
+window.raOpenFlow=openFlow;
+document.querySelectorAll('.nc[data-flow]').forEach(function(c){
+ c.setAttribute('role','button');c.setAttribute('tabindex','0');
+ c.addEventListener('click',function(){openFlow(c.getAttribute('data-flow'))});
+ c.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openFlow(c.getAttribute('data-flow'))}})});
 })();
