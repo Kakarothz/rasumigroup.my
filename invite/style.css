@@ -431,3 +431,15 @@ footer .ft-ct .soc{gap:16px;align-self:flex-end}
 .fm-x{position:absolute;top:12px;right:14px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line2);background:transparent;color:var(--tx);font-size:22px;line-height:1;cursor:pointer;z-index:2}
 .fm-x:hover{border-color:var(--mag)}
 @media(max-width:560px){.fm{padding:10px}.fm-p{padding:6px 14px 18px}}
+/* What's new coverflow (cf.js) */
+.news.cf{display:block;position:relative;height:250px;perspective:1200px;overflow:hidden;margin:0 -8px}
+.news.cf .nc{position:absolute;left:50%;top:22px;width:300px;margin-left:-150px;box-sizing:border-box;background:var(--card);transition:transform .75s cubic-bezier(.2,.8,.2,1),opacity .75s,border-color .2s;will-change:transform}
+.news.cf .nc:not(.cf-front){cursor:pointer}
+.news.cf .nc:not(.cf-front) .nc-go{visibility:hidden}
+.news.cf .nc[data-flow]:hover{transform:none}
+.news.cf .nc.cf-front{border-color:rgba(255,92,182,.45)}
+.cf-dots{display:flex;gap:7px;justify-content:center;margin-top:6px}
+.cf-dots button{width:8px;height:8px;padding:0;border:0;border-radius:4px;background:rgba(255,255,255,.18);cursor:pointer;transition:width .3s,background .3s}
+.cf-dots button.on{width:22px;background:var(--mag2)}
+.cf-dots button:focus-visible{outline:2px solid var(--mag2);outline-offset:2px}
+@media(max-width:560px){.news.cf{height:240px}.news.cf .nc{width:260px;margin-left:-130px}}
