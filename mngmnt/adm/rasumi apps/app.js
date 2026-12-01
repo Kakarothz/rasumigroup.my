@@ -14037,7 +14037,45 @@
   // ── WhatsApp alerts per user (sql/po_mailer/wa_alerts_split_v1.sql). Same columns as PO Mailer > Settings, so a
   // change here applies to the next alert at once, and the user's app shows it within 30 s. ──
   var _huWa = {}, _HU_WA_BR = ['FVKL', 'FVT', 'FVL', 'FVG', 'RSA'];
-  function _huWaHtml(uname, sid, role) {
+  // What this user's WhatsApp actually receives (Owner 01/12/2026: the card must say it), rebuilt when a switch changes.
+  var _huWaCtx = {};
+  function _huWaRecv(sid) {
+    var c = _huWaCtx[sid] || {}, g = function (p) { return document.getElementById(p + sid); };
+    var ph = ((g('uwaph_') || {}).value || '').replace(/\D/g, ''), pur = !!(g('uwap_') || {}).checked, sto = !!(g('uwas_') || {}).checked;
+    var sa = c.role === 'SUPER_ADMIN', pr = c.prof || {}, prole = String(pr.role || '').toUpperCase(), pbr = String(pr.home_branch_code || '').toUpperCase();
+    var brs = _HU_WA_BR.filter(function (b) { var x = document.getElementById('uwab_' + sid + '_' + b); return x && x.checked; });
+    var brTxt = brs.length ? brs.join(', ') : 'all branches';
+    var li = function (t, d) { return '<li><b>' + t + '</b>' + (d ? ' <span>' + d + '</span>' : '') + '</li>'; };
+    var out = [];
+    if (pur) {
+      out.push(li('Daily stock alert', 'all branches, one message; reply VIEW LIST'));
+      out.push(li('Stock alert per branch', brTxt + '; View list / Proceed all / KIV'));
+      out.push(li('PO created in AutoCount', 'Send email / Hold'));
+      out.push(li('TNB delivery ready for GRN + DO', 'PROCEED / HOLD'));
+      if (sa || c.dept === 'PURCHASING') out.push(li('Delivery on hold · GRN failed · items rejected', brTxt));
+      out.push(li('PO Mailer bell notifications', 'Delivered, PO ready, stock lists (in the app, no number needed)'));
+    }
+    if (sto) {
+      if (sa) out.push(li('Store GRN (copy of every branch)', brTxt + ': goods delivered (RECEIVE), GRN waiting for approval, GRN done'));
+      else if (pbr && pbr !== 'ALL' && ['STOREKEEPER', 'STORE_ADMIN', 'PHARMACIST'].indexOf(prole) >= 0) {
+        out.push(li('Goods delivered, ready to receive', pbr + '; reply RECEIVE'));
+        if (prole !== 'STOREKEEPER') out.push(li('GRN waiting for approval', pbr + '; Approve / Return'));
+        out.push(li('GRN done', pbr + '; who received it'));
+      }
+    }
+    if (sa) out.push(li('System alerts (P1 / back to normal)', 'set in Settings › Notifications › Recipients'));
+    if (sa || (c.apps || []).indexOf('Tender') >= 0) out.push(li('e-Tender reminders · company document expiry', 'when e-Tender WhatsApp is on (Settings › Notifications)'));
+    var warn = [];
+    if ((pur || sto) && ph.length < 10) warn.push('No WhatsApp number: only the in-app notifications are sent.');
+    if (sto && !sa && !(pbr && pbr !== 'ALL' && ['STOREKEEPER', 'STORE_ADMIN', 'PHARMACIST'].indexOf(prole) >= 0))
+      warn.push('Store alerts need a Store Portal profile above with a branch and role Storekeeper, Store Admin or Pharmacist.');
+    var h = '<div class="rh-warecv-t">Receives on WhatsApp</div>' + (out.length ? '<ul>' + out.join('') + '</ul>' : '<div class="rh-warecv-none">Nothing. Tick Purchaser or Store alerts.</div>') +
+      warn.map(function (x) { return '<div class="rh-warecv-w"><i class="fa-solid fa-triangle-exclamation"></i> ' + x + '</div>'; }).join('');
+    var box = g('uwarecv_'); if (box) box.innerHTML = h; else return h;
+  }
+  window.rHuWaRecv = function (sid) { _huWaRecv(sid); };
+  function _huWaHtml(uname, sid, role, ctx) {
+    _huWaCtx[sid] = Object.assign({ role: role }, ctx || {});
     var w = _huWa[String(uname).toLowerCase()] || {};
     var br = Array.isArray(w.wa_branches) ? w.wa_branches : [];
     var sa = (role === 'SUPER_ADMIN');
@@ -14046,9 +14084,9 @@
     var h = '<div class="rh-sec"><i class="fa-brands fa-whatsapp" style="color:' + (on ? '#25d366' : 'inherit') + '"></i> WhatsApp alerts' +
       '<span class="rh-sec-n" id="uwastat_' + sid + '" style="' + (on ? 'color:#25d366' : '') + '">' + (on ? [w.wa_purchaser ? 'Purchaser' : '', w.wa_store ? 'Store' : ''].filter(Boolean).join(' + ') + ' on' : 'Off') + '</span></div>';
     h += '<div class="rh-tags" style="align-items:center">';
-    h += '<input id="uwaph_' + sid + '" class="rh-in" type="tel" inputmode="numeric" placeholder="60123456789" value="' + esc(w.wa_phone || '') + '" style="width:140px">';
-    h += '<label class="rh-tag" title="Stock alert, confirm qty, PO created, items rejected, TNB GRN ready"><input type="checkbox" id="uwap_' + sid + '"' + (w.wa_purchaser ? ' checked' : '') + '><span><i class="fa-solid fa-circle-check"></i> Purchaser alerts</span></label>';
-    if (sa) h += '<label class="rh-tag" title="Goods delivered, GRN waiting for approval, delivery on hold (copy of the store staff alerts; first answer wins)"><input type="checkbox" id="uwas_' + sid + '"' + (w.wa_store ? ' checked' : '') + '><span><i class="fa-solid fa-circle-check"></i> Store alerts</span></label>';
+    h += '<input id="uwaph_' + sid + '" class="rh-in" type="tel" inputmode="numeric" placeholder="60123456789" value="' + esc(w.wa_phone || '') + '" oninput="rHuWaRecv(\'' + sid + '\')" style="width:140px">';
+    h += '<label class="rh-tag" title="Stock alerts, PO created, TNB GRN, PO Mailer notifications"><input type="checkbox" id="uwap_' + sid + '"' + (w.wa_purchaser ? ' checked' : '') + ' onchange="rHuWaRecv(\'' + sid + '\')"><span><i class="fa-solid fa-circle-check"></i> Purchaser alerts</span></label>';
+    h += '<label class="rh-tag" title="' + (sa ? 'Copy of the store GRN alerts of the ticked branches; first answer wins' : 'GRN alerts of the branch in this user\'s Store Portal profile') + '"><input type="checkbox" id="uwas_' + sid + '"' + (w.wa_store ? ' checked' : '') + ' onchange="rHuWaRecv(\'' + sid + '\')"><span><i class="fa-solid fa-circle-check"></i> Store alerts</span></label>';
     h += '<span style="font-size:11px;color:var(--rc-text-dim,#9ca3af);margin-left:6px">Branch</span>';
     h += '<label class="rh-tag sm"><input type="checkbox" id="uwab_' + sid + '_ALL"' + (br.length ? '' : ' checked') + ' onchange="rHuWaBr(\'' + sid + '\',\'ALL\')"><span>All</span></label>';
     _HU_WA_BR.forEach(function (b) {
@@ -14056,13 +14094,16 @@
     });
     h += '<button class="rh-btn primary sm" id="uwasave_' + sid + '" onclick="rHuWaSave(\'' + q(uname) + '\',\'' + sid + '\')"><i class="fa-solid fa-floppy-disk"></i> Save WhatsApp</button>';
     h += '</div>';
+    h += '<div class="rh-warecv" id="uwarecv_' + sid + '"></div>';
+    setTimeout(function () { _huWaRecv(sid); }, 0);
     return h;
   }
   window.rHuWaBr = function (sid, b) {
     var all = document.getElementById('uwab_' + sid + '_ALL');
-    if (b === 'ALL') { if (all.checked) _HU_WA_BR.forEach(function (x) { var c = document.getElementById('uwab_' + sid + '_' + x); if (c) c.checked = false; }); else all.checked = true; return; }
+    if (b === 'ALL') { if (all.checked) _HU_WA_BR.forEach(function (x) { var c = document.getElementById('uwab_' + sid + '_' + x); if (c) c.checked = false; }); else all.checked = true; _huWaRecv(sid); return; }
     var any = _HU_WA_BR.some(function (x) { var c = document.getElementById('uwab_' + sid + '_' + x); return c && c.checked; });
     all.checked = !any;
+    _huWaRecv(sid);
   };
   window.rHuWaSave = function (uname, sid) {
     if (RS.userRole !== 'superadmin' || !RS.supa) return;
@@ -14419,7 +14460,8 @@
             : 'Team ID: the Store Portal button opens the normal Store Portal login.') + '</div></div>';
         }
         // ---- WhatsApp alerts (remote setup; the user's PO Mailer > Settings shows the same within 30 s) ----
-        row += _huWaHtml(uname, safeId, role);
+        row += _huWaHtml(uname, safeId, role, { apps: apps, dept: u.department_id,
+          prof: _huStoreProfiles.filter(function (p) { return String(p.app_username || '').toLowerCase() === String(uname).toLowerCase(); })[0] });
         // ---- devices (from login sessions + live heartbeat) ----
         row += '<div class="rh-sec"><i class="fa-solid fa-laptop"></i> Devices <span class="rh-sec-n">' + devs.length + '</span></div><div class="rh-devs">';
         if (!devs.length) row += '<span class="rh-dev-none">No device activity yet.</span>';

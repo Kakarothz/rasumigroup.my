@@ -12,6 +12,8 @@
 
 - **Invite user:** new "Purchaser (PO notifications)" tick. New accounts are not purchasers unless ticked here or switched on later in App Users › WhatsApp. Purchaser no longer needs a WhatsApp number (without one only the in-app notifications are sent).
 
+- **App Users › WhatsApp alerts:** "Store alerts" can be switched on for any user (was Super Admin only); staff get the GRN alerts of the branch in their Store Portal profile. A new "Receives on WhatsApp" box lists exactly which messages the user gets, and updates as the switches change, with a warning when the number or the Store Portal profile is missing.
+
 ### Fixed
 - Resolve on the Alerts page: the row slides out again. A live reload no longer replaces the list in the middle of the slide, and the "(n open)" count updates.
 - Resolve all: every open row slides out together.
