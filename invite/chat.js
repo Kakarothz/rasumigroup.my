@@ -70,6 +70,9 @@
     var i; do { i = Math.floor(Math.random() * arr.length); } while (i === lastPick[key]);
     lastPick[key] = i; return arr[i];
   }
+  // the agent's own short lines (follow-up prompts) in a few wordings, never the same one twice in a row,
+  // so a typed conversation does not read like a script (Owner 01/12/2026)
+  function V(key, en, ms) { return fill(pick(key + LANG, LANG === 'ms' ? ms : en)); }
   function regOf(raw) {
     var t = ' ' + String(raw).toLowerCase() + ' ';
     if (/[^a-z](kau|ko|aku|engkau|hang|weh|bro|beb)[^a-z]/.test(t)) return 'casual';
@@ -231,7 +234,10 @@
       return { label: qText(n), cls: id === 'it' ? 'ra-it' : '', go: function () { userSay(qText(n)); showNode(id); } };
     }));
   }
-  function topics() { agentSay(T('Sure. What else can I help you with?', 'Baik. Apa lagi yang boleh saya bantu?'), topicChips); }
+  function topics() {
+    agentSay(V('topics', ['Sure. What else can I help you with?', 'Of course. What would you like to look at next?', 'No problem. Which part of Rasumi Apps can I help with?', 'Okay! Anything else on your mind about Rasumi Apps?'],
+                         ['Baik. Apa lagi yang boleh saya bantu?', 'Boleh. {you} nak tengok bahagian mana pula?', 'Tiada masalah. Bahagian Rasumi Apps yang mana boleh saya bantu?', 'Okey! Ada lagi yang {you} nak tahu tentang Rasumi Apps?']), topicChips);
+  }
   function showNode(id) {
     var n = KB.N[id]; if (!n) return;
     lastAI = false;   // off-topic count stays for the whole conversation (limit 5, Owner 27/11/2026)
@@ -249,7 +255,8 @@
   }
   function askSolved() {
     setTimeout(function () {
-      agentSay(T('Did this answer your question?', 'Adakah ini menjawab soalan anda?'), function () {
+      agentSay(V('solved', ['Did this answer your question?', 'Does that sort it out?', 'Is that what you needed?', 'Did that help?'],
+                          ['Adakah ini menjawab soalan {you}?', 'Dah jelas ke?', 'Itu yang {you} perlukan?', 'Ada membantu tak?']), function () {
         awaitSolved = true;
         quick([
           { label: T('Yes, thanks', 'Ya, terima kasih'), go: function () { userSay(T('Yes, thanks', 'Ya, terima kasih')); rateAsk(true); } },
@@ -281,8 +288,12 @@
   }
   function notSolved() {
     call({ action: 'rate', topic: lastTopic, question: lastQ, resolved: false, lang: LANG, ai: lastAI });
-    agentSay(T('Sorry about that. Let IT take a look: leave a message and IT will reply to your e-mail as soon as possible, or pick another question.',
-               'Maaf tentang itu. Biar IT semak: tinggalkan mesej dan IT akan membalas ke e-mel anda secepat mungkin, atau pilih soalan lain.'),
+    agentSay(V('notsolved', ['Sorry about that. Let IT take a look: leave a message and IT will reply to your e-mail as soon as possible, or pick another question.',
+                             'Sorry it did not help. IT can look into it for you: leave them a message and they will reply by e-mail, or try another question.',
+                             'Thanks for telling me. The quickest next step is a message to IT; they reply to your e-mail. Or pick another question.'],
+                            ['Maaf tentang itu. Biar IT semak: tinggalkan mesej dan IT akan membalas ke e-mel {you} secepat mungkin, atau pilih soalan lain.',
+                             'Maaf, belum selesai lagi. IT boleh tolong semak: tinggalkan mesej dan mereka akan balas melalui e-mel, atau cuba soalan lain.',
+                             'Terima kasih beritahu. Langkah paling cepat ialah hantar mesej kepada IT; mereka akan balas ke e-mel {you}. Atau pilih soalan lain.']),
       function () { quick([{ label: T('Leave a message for IT', 'Tinggalkan mesej untuk IT'), cls: 'ra-it', go: function () { userSay(T('Leave a message for IT', 'Tinggalkan mesej untuk IT')); ticketForm(); } }, menuChip()]); });
   }
   function ticketForm() {
@@ -301,7 +312,7 @@
       cats.appendChild(b);
     });
     var bs = f.querySelectorAll('.ra-btn');
-    bs[0].onclick = function () { f.remove(); agentSay(T('No problem. What else can I help you with?', 'Tiada masalah. Apa lagi yang boleh saya bantu?'), topicChips); };
+    bs[0].onclick = function () { f.remove(); topics(); };
     bs[1].onclick = function () {
       var msg = ta.value.trim();
       if (!cat) { err.textContent = T('Choose what it is about.', 'Pilih tentang apa.'); err.hidden = false; return; }
@@ -479,7 +490,8 @@
     return null;
   }
   function suggest(list) {
-    agentSay(T('I want to give you the right answer. Did you mean one of these?', 'Saya mahu beri jawapan yang tepat. Adakah anda maksudkan salah satu ini?'), function () {
+    agentSay(V('suggest', ['I want to give you the right answer. Did you mean one of these?', 'Just to be sure I answer the right thing, is it one of these?', 'I think it is one of these. Which one fits?'],
+                          ['Saya mahu beri jawapan yang tepat. Adakah {you} maksudkan salah satu ini?', 'Supaya saya jawab dengan betul, yang mana satu ni?', 'Rasanya salah satu daripada ini. Yang mana paling dekat?']), function () {
       var items = list.map(function (r) { var c = KB.N[r.id]; return { label: qText(c), go: function () { userSay(qText(c)); showNode(r.id); } }; });
       items.push({ label: T('None of these', 'Bukan semua ini'), cls: 'ra-mut', go: function () { userSay(T('None of these', 'Bukan semua ini')); notSolved(); } });
       quick(items);
@@ -523,11 +535,13 @@
     var r = rank(text), top = r[0], second = r[1];
     // company figures / people's data: fixed answer, never the AI (a price question about the app itself is fine)
     var appPrice = top && top.id === 'b_cost' && /\b(app|apps|aplikasi|rasumi|licence|license|lesen|langganan|subscription|percuma|free)\b/.test(norm(text));
-    if (isSecret(text) && !appPrice) { lastQ = text; return showNode('secret'); }
-    // an exact phrase rule (KB.INTENTS, score 99) is certain: answer at once
-    if (top && top.s >= 99) { lastQ = text; return showNode(top.id); }
+    // Owner 01/12/2026: a typed question is answered by the AI (same facts, its own words, aware of what it already said),
+    // so the same question twice does not get the same paragraph twice. The fixed answer is only the fallback.
+    if (isSecret(text) && !appPrice) { lastQ = text; return aiAsk(text, function () { showNode('secret'); }); }
+    if (top && top.s >= 99) { lastQ = text; return aiAsk(text, function () { showNode(top.id); }); }
     var nt = norm(text).trim(), tw = words(nt);
-    if ((!top || top.s < 3) && YES.test(nt)) return agentSay(T('Great! Anything else about Rasumi Apps?', 'Baik! Ada apa-apa lagi tentang Rasumi Apps?'), function () { quick([menuChip()]); });
+    if ((!top || top.s < 3) && YES.test(nt)) return agentSay(V('great', ['Great! Anything else about Rasumi Apps?', 'Glad to hear it. Anything else I can help with?', 'Good! Just ask if something else comes up.'],
+                                ['Baik! Ada apa-apa lagi tentang Rasumi Apps?', 'Bagus. Ada lagi yang boleh saya bantu?', 'Okey! Tanya saja kalau ada perkara lain.']), function () { quick([menuChip()]); });
     if ((!top || top.s < 3) && NO.test(nt) && !STILL.test(' ' + nt + ' ')) return notSolved();
     var s = small(text);
     if (s && tw.length <= 2 && (!top || top.s < 3)) return agentSay(s, topicChips);     // "hi", "thanks"

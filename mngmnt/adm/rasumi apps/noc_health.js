@@ -74,6 +74,7 @@
     var b = document.getElementById('nh-refresh'); if (b) b.onclick = recheck;
     v.querySelectorAll('.nh-res').forEach(function (btn) { btn.onclick = function () { resolve(btn); }; });
     v.querySelectorAll('.nh-sync').forEach(function (btn) { btn.onclick = function () { syncNow(btn.getAttribute('data-b'), btn); }; });
+    v.querySelectorAll('.nh-sync-more').forEach(function (btn) { btn.onclick = function () { var b = btn.getAttribute('data-b'); syncOpen[b] = !syncOpen[b]; render(); }; });
     var anyOpen = (data.sync_requests || []).some(function (q) { return q.status === 'PENDING' || q.status === 'RUNNING'; });
     if (anyOpen && !fast) fast = setTimeout(function () { fast = null; if (window.RS_ROUTE === ROUTE) load(); }, 15000);
   }
@@ -102,16 +103,30 @@
       '<div class="nh-sync-bar"><span>Runs by itself Mon–Fri 16:40. Run it now:</span>' +
       ['ALL', 'FVKL', 'FVT', 'FVL', 'FVG', 'RSA'].map(function (b) { return '<button class="r-btn-sm nh-sync" data-b="' + b + '">' + (b === 'ALL' ? 'All branches' : b) + '</button>'; }).join('') +
       '</div><div class="nh-sync-note">Picked up within a minute by any PC with the new Rasumi Apps open, or by the RasumiWorker on MYOB-SVR01.</div>';
+    // One row per branch (latest request only), so pressing Sync now again updates the row instead of adding one.
+    // Earlier attempts stay behind "n earlier" and open on click.
     if (q.length) {
-      h += '<div class="nh-sync-list">' + q.map(function (r) {
+      var by = {};
+      q.slice().sort(function (a, b) { return String(b.requested_at || '').localeCompare(String(a.requested_at || '')) || (b.id - a.id); })
+        .forEach(function (r) { (by[r.branch] = by[r.branch] || []).push(r); });
+      var line = function (r) {
         var s = SYNC_ST[r.status] || [r.status, ''];
-        return '<div class="nh-sync-row" data-key="rq' + esc(r.id) + '"><b>' + esc(r.branch) + '</b><span class="nh-dot ' + s[1] + '">' + esc(s[0]) + '</span>' +
+        return '<span class="nh-dot ' + s[1] + '">' + esc(s[0]) + '</span>' +
           '<span class="nh-sync-m">' + esc(r.summary || (r.errors && r.errors[0]) || '') + (r.picked_by ? ' · ' + esc(r.picked_by) : '') + '</span>' +
-          '<span class="nh-al-w">' + ago(r.done_at || r.requested_at) + '</span></div>';
+          '<span class="nh-al-w">' + ago(r.done_at || r.requested_at) + '</span>';
+      };
+      h += '<div class="nh-sync-list">' + ['FVKL', 'FVT', 'FVL', 'FVG', 'RSA'].filter(function (b) { return by[b]; }).map(function (b) {
+        var rs = by[b], last = rs[0], old = rs.slice(1), open = !!syncOpen[b];
+        var nf = old.filter(function (r) { return r.status === 'FAILED'; }).length;
+        return '<div class="nh-sync-row" data-key="br' + b + '"><b>' + b + '</b>' + line(last) +
+          (old.length ? '<button class="nh-sync-more" data-b="' + b + '" title="Earlier attempts">' + old.length + ' earlier' + (nf ? ' (' + nf + ' failed)' : '') + ' ' + (open ? '▴' : '▾') + '</button>' : '') +
+          '</div>' +
+          (open ? old.map(function (r) { return '<div class="nh-sync-row nh-sync-old"><b></b>' + line(r) + '</div>'; }).join('') : '');
       }).join('') + '</div>';
     }
     return h + '</div>';
   }
+  var syncOpen = {};
   function syncNow(b, btn) {
     var sb = window.rSupa && window.rSupa(); if (!sb) return;
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="r-spin"></span>'; }

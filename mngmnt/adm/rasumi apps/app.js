@@ -1082,6 +1082,7 @@
       '          </div>',
       '          <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:10px;color:var(--rc-text-dim,#d1d5db);">',
       '            <label id="r-hinv-store-lbl"><input id="r-hinv-store" type="checkbox"> Store access (Authenticator code)</label>',
+      '            <label id="r-hinv-pur-lbl" title="PO Mailer notifications (Delivered, PO ready, stock lists) and WhatsApp purchaser alerts once a number is added. Off = not a purchaser."><input id="r-hinv-pur" type="checkbox"> Purchaser (PO notifications)</label>',
       '            <label><input id="r-hinv-google" type="checkbox" checked> Google sign-in</label>',
       '            <label><input id="r-hinv-ms" type="checkbox" checked> Microsoft sign-in</label>',
       '          </div>',
@@ -14786,6 +14787,7 @@
     var f = document.getElementById('r-huser-invite-form'); if (f) f.style.display = 'none';
     ['r-hinv-name', 'r-hinv-email', 'r-hinv-email2', 'r-hinv-un'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.value = ''; e.disabled = false; delete e.dataset.touched; } });
     var lg = document.getElementById('r-hinv-legacy'); if (lg) lg.value = '';
+    var pu = document.getElementById('r-hinv-pur'); if (pu && !_hbBusy) pu.checked = false;
     var pv = document.getElementById('r-hinv-priv'); if (pv && !_hbBusy) pv.value = '';
     var rl = document.getElementById('r-hinv-role'); if (rl && rl.value === 'PHARMACIST') { rl.value = 'VIEWER'; rHinvRolePick(); }
     if (!_hbBusy) { _hbReset(); if (_hbOn) rHinvMode(false); }
@@ -14821,7 +14823,7 @@
   function _hinvIsPharm() { var r = document.getElementById('r-hinv-role'); return !!(r && r.value === 'PHARMACIST'); }
   window.rHinvRolePick = function () {
     var ph = _hinvIsPharm(), show = function (id, on) { var e = document.getElementById(id); if (e) e.style.display = on ? '' : 'none'; };
-    ['r-hinv-dept', 'r-hinv-priv', 'r-hinv-apps', 'r-hinv-apps-ttl', 'r-hinv-store-lbl'].forEach(function (id) { show(id, !ph); });
+    ['r-hinv-dept', 'r-hinv-priv', 'r-hinv-apps', 'r-hinv-apps-ttl', 'r-hinv-store-lbl', 'r-hinv-pur-lbl'].forEach(function (id) { show(id, !ph); });
     var _rl = document.getElementById('r-hinv-role'), _pv = document.getElementById('r-hinv-priv'), _dp = document.getElementById('r-hinv-dept');
     if (ph && _pv) _pv.value = '';
     if (_rl && _rl.value === 'BOD') {
@@ -14981,6 +14983,17 @@
     var em = e.target && e.target.getAttribute && e.target.getAttribute('data-hbp');
     if (em) { _hbPick[em] = e.target.value; _hbRender(); }
   });
+  // "Purchaser" ticked in the invite form: set right after the account is created (no WhatsApp number needed;
+  // the number can be added later in App Users › WhatsApp). New accounts are not purchasers by default.
+  function _hinvSetPurchaser(uname) {
+    var c = document.getElementById('r-hinv-pur');
+    if (!c || !c.checked || _hinvIsPharm() || !uname || !RS.supa) return Promise.resolve(true);
+    return RS.supa.rpc('admin_wa_user_set', { p_username: uname, p_phone: '', p_purchaser: true, p_store: false, p_branches: null }).then(function (r) {
+      var d = r && r.data;
+      if (r.error || !d || !d.ok) { rToast(uname + ': Purchaser not set (' + ((r.error && r.error.message) || (d && d.message) || 'error') + ')', 'error'); return false; }
+      return true;
+    }, function () { return false; });
+  }
   // Privilege chosen in the invite form (BOD / HR / Accounts): set right after the account is created
   function _hinvSetPriv(uname) {
     var pv = document.getElementById('r-hinv-priv');
@@ -15021,7 +15034,7 @@
       call.then(function (res) {
         if (res.error) throw new Error(res.error.message);
         ok++; _hbStatus[em] = { ok: true, username: res.data && res.data.username };
-        if (!ph) _hinvSetPriv(res.data && res.data.username);
+        if (!ph) { _hinvSetPriv(res.data && res.data.username); _hinvSetPurchaser(res.data && res.data.username); }
         var c = document.querySelector('#r-hinv-chips .rh-hb-chip[data-em="' + em + '"]'); if (c) c.classList.add('done');
         if (ph && _hbPick[em]) _hinvPharms = _hinvPharms.filter(function (p) { return String(p.id) !== _hbPick[em]; });
         _huUsers.push({ username: res.data && res.data.username, email: em });
@@ -15067,7 +15080,7 @@
     call.then(function (res) {
       if (res.error) throw new Error(res.error.message);
       var uname = (res.data && res.data.username) || legacy || un;
-      return _hinvSetPriv(pharm ? '' : uname).then(function () {
+      return _hinvSetPriv(pharm ? '' : uname).then(function () { return _hinvSetPurchaser(pharm ? '' : uname); }).then(function () {
       rHuserInviteClose();
       return _sendInviteNow(uname); }).then(function (sent) {
         rToast((legacy ? 'Linked ' + legacy + ' to ' : 'Invited ') + email + (sent ? ' — invitation e-mail sent' : ' — e-mail not sent, use Resend e-mail'), sent ? 'success' : 'error');

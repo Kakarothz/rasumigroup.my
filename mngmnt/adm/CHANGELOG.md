@@ -8,6 +8,10 @@
 - Every other Refresh button (PO Mailer tabs, portal status, fleet, e-Tender) has the same icon, spins and is disabled until its list is back.
 - One dropdown style everywhere (same chevron, height and colours as the filter bar), including the WhatsApp window and the VIBES device filter.
 
+- **System Health › Store auto-sync:** one row per branch with its latest run; pressing Sync now again updates that row instead of adding one. Earlier attempts sit behind "n earlier (n failed)" and open on click.
+
+- **Invite user:** new "Purchaser (PO notifications)" tick. New accounts are not purchasers unless ticked here or switched on later in App Users › WhatsApp. Purchaser no longer needs a WhatsApp number (without one only the in-app notifications are sent).
+
 ### Fixed
 - Resolve on the Alerts page: the row slides out again. A live reload no longer replaces the list in the middle of the slide, and the "(n open)" count updates.
 - Resolve all: every open row slides out together.
