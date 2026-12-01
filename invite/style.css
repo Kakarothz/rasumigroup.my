@@ -443,3 +443,6 @@ footer .ft-ct .soc{gap:16px;align-self:flex-end}
 .cf-dots button.on{width:22px;background:var(--mag2)}
 .cf-dots button:focus-visible{outline:2px solid var(--mag2);outline-offset:2px}
 @media(max-width:560px){.news.cf{height:240px}.news.cf .nc{width:260px;margin-left:-130px}}
+.news.cf,.news.cf *,.cf-dots,.cf-dots *{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+/* images cannot be dragged out, selected or long-pressed to save (protect.js does the right-click / Ctrl+S part) */
+img,video,canvas,svg{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}

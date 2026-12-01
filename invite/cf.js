@@ -57,6 +57,8 @@
     var i = cards.indexOf(c);
     if (i !== cur) { e.stopPropagation(); e.preventDefault(); go(i); }
   }, true);
+  // fast / double clicks on the cards must not select (highlight) the text around them
+  [box, dots].forEach(function (el) { el.addEventListener('mousedown', function (e) { if (e.detail > 1) e.preventDefault(); }); });
   box.addEventListener('mouseenter', function () { hover = true; });
   box.addEventListener('mouseleave', function () { hover = false; });
   box.addEventListener('focusin', function () { focusIn = true; });
