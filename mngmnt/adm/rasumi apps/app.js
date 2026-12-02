@@ -14070,8 +14070,11 @@
     if ((pur || sto) && ph.length < 10) warn.push('No WhatsApp number: only the in-app notifications are sent.');
     if (sto && !sa && !(pbr && pbr !== 'ALL' && ['STOREKEEPER', 'STORE_ADMIN', 'PHARMACIST'].indexOf(prole) >= 0))
       warn.push('Store alerts need a Store Portal profile above with a branch and role Storekeeper, Store Admin or Pharmacist.');
-    var h = '<div class="rh-warecv-t">Receives on WhatsApp</div>' + (out.length ? '<ul>' + out.join('') + '</ul>' : '<div class="rh-warecv-none">Nothing. Tick Purchaser or Store alerts.</div>') +
-      warn.map(function (x) { return '<div class="rh-warecv-w"><i class="fa-solid fa-triangle-exclamation"></i> ' + x + '</div>'; }).join('');
+    // compact (02/12/2026): one summary line, the list opens on click; warnings stay visible
+    var h = '<summary><i class="fa-solid fa-chevron-right rh-warecv-car"></i><span class="rh-warecv-t">Receives on WhatsApp</span>' +
+      '<span class="rh-warecv-n">' + (out.length ? out.length + ' alert' + (out.length > 1 ? 's' : '') : 'nothing - tick Purchaser or Store alerts') + '</span>' +
+      warn.map(function (x) { return '<span class="rh-warecv-w"><i class="fa-solid fa-triangle-exclamation"></i> ' + x + '</span>'; }).join('') + '</summary>' +
+      (out.length ? '<ul>' + out.join('') + '</ul>' : '');
     var box = g('uwarecv_'); if (box) box.innerHTML = h; else return h;
   }
   window.rHuWaRecv = function (sid) { _huWaRecv(sid); };
@@ -14084,18 +14087,18 @@
     var q = function (x) { return String(x).replace(/'/g, "\\'"); };
     var h = '<div class="rh-sec"><i class="fa-brands fa-whatsapp" style="color:' + (on ? '#25d366' : 'inherit') + '"></i> WhatsApp alerts' +
       '<span class="rh-sec-n" id="uwastat_' + sid + '" style="' + (on ? 'color:#25d366' : '') + '">' + (on ? [w.wa_purchaser ? 'Purchaser' : '', w.wa_store ? 'Store' : ''].filter(Boolean).join(' + ') + ' on' : 'Off') + '</span></div>';
-    h += '<div class="rh-tags" style="align-items:center">';
-    h += '<input id="uwaph_' + sid + '" class="rh-in" type="tel" inputmode="numeric" placeholder="60123456789" value="' + esc(w.wa_phone || '') + '" oninput="rHuWaRecv(\'' + sid + '\')" style="width:140px">';
+    h += '<div class="rh-tags rh-wa-row">';
+    h += '<input id="uwaph_' + sid + '" class="rh-in sm" type="tel" inputmode="numeric" placeholder="60123456789" value="' + esc(w.wa_phone || '') + '" oninput="rHuWaRecv(\'' + sid + '\')" style="width:125px">';
     h += '<label class="rh-tag" title="Stock alerts, PO created, TNB GRN, PO Mailer notifications"><input type="checkbox" id="uwap_' + sid + '"' + (w.wa_purchaser ? ' checked' : '') + ' onchange="rHuWaRecv(\'' + sid + '\')"><span><i class="fa-solid fa-circle-check"></i> Purchaser alerts</span></label>';
     h += '<label class="rh-tag" title="' + (sa ? 'Copy of the store GRN alerts of the ticked branches; first answer wins' : 'GRN alerts of the branch in this user\'s Store Portal profile') + '"><input type="checkbox" id="uwas_' + sid + '"' + (w.wa_store ? ' checked' : '') + ' onchange="rHuWaRecv(\'' + sid + '\')"><span><i class="fa-solid fa-circle-check"></i> Store alerts</span></label>';
-    h += '<span style="font-size:11px;color:var(--rc-text-dim,#9ca3af);margin-left:6px">Branch</span>';
+    h += '<span class="rh-wa-sep"></span><span class="rh-wa-lbl">Branch</span>';
     h += '<label class="rh-tag sm"><input type="checkbox" id="uwab_' + sid + '_ALL"' + (br.length ? '' : ' checked') + ' onchange="rHuWaBr(\'' + sid + '\',\'ALL\')"><span>All</span></label>';
     _HU_WA_BR.forEach(function (b) {
       h += '<label class="rh-tag sm"><input type="checkbox" id="uwab_' + sid + '_' + b + '"' + (br.indexOf(b) !== -1 ? ' checked' : '') + ' onchange="rHuWaBr(\'' + sid + '\',\'' + b + '\')"><span>' + b + '</span></label>';
     });
-    h += '<button class="rh-btn primary sm" id="uwasave_' + sid + '" onclick="rHuWaSave(\'' + q(uname) + '\',\'' + sid + '\')"><i class="fa-solid fa-floppy-disk"></i> Save WhatsApp</button>';
+    h += '<button class="rh-btn primary sm rh-wa-save" id="uwasave_' + sid + '" onclick="rHuWaSave(\'' + q(uname) + '\',\'' + sid + '\')"><i class="fa-solid fa-floppy-disk"></i> Save WhatsApp</button>';
     h += '</div>';
-    h += '<div class="rh-warecv" id="uwarecv_' + sid + '"></div>';
+    h += '<details class="rh-warecv" id="uwarecv_' + sid + '"></details>';
     setTimeout(function () { _huWaRecv(sid); }, 0);
     return h;
   }
