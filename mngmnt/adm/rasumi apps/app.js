@@ -3534,6 +3534,7 @@
       ['STATUS', '<span class="r-badge ' + ({ online: 'r-badge-ok', stale: 'r-badge-warn', offline: 'r-badge-err' }[d._status] || 'r-badge-muted') + '">' + d._status.toUpperCase() + '</span>'],
       ['HOSTNAME', '<span class="r-font-mono">' + esc(d.id || d.hostname || '—') + '</span>'],
       ['OS', esc(d.os_name || d.os_version || d.sys_info || '—')],
+      ['OCR', _ocrCell(d)],
       ['CURRENT JOB', esc(d.current_job || 'IDLE')],
       ['PENDING', (d.pending_files !== undefined ? d.pending_files : '—') + ' files'],
       ['VERSION', esc(d.version || '—')],
@@ -3760,6 +3761,7 @@
       stBar(disk, 'disk-fill', 'DISK C:', diskNums) +
       stBar(latPct, 'net-fill', 'LATENCY', latMs !== null ? latMs + 'ms' : 'N/A') +
       '<div class="r-tele-row r-tele-row-sm"><span class="r-tele-key">OS</span><span class="r-tele-val">' + esc(d.os_name || d.os_version || d.sys_info || '—') + '</span></div>' +
+      '<div class="r-tele-row r-tele-row-sm"><span class="r-tele-key">OCR</span><span class="r-tele-val">' + _ocrCell(d) + '</span></div>' +
       '<div class="r-tele-row r-tele-row-sm"><span class="r-tele-key">IP Address</span><span class="r-tele-val">' + esc(d.ip_address || '—') + '</span></div>' +
       '<div class="r-tele-row r-tele-row-sm"><span class="r-tele-key">Public IP</span><span class="r-tele-val">' + esc(d.public_ip || '—') + '</span></div>' +
       '<div class="r-tele-row r-tele-row-sm"><span class="r-tele-key">Branch</span><span class="r-tele-val">' + esc(_branchName(d.branch_id || (RS._devBranchMap && RS._devBranchMap[(d.hostname || '').toLowerCase()]) || null)) + '</span></div>';
@@ -15762,3 +15764,20 @@
   };
 
 })();
+
+
+/* OCR (Tesseract) version reported by each PC (machine_status.ocr_version, 02/12/2026). Older than the app rule
+   ocr.min_version (default 5.5.0) = amber with "update", missing = red. */
+function _ocrCell(d) {
+  var v = String((d && d.ocr_version) || '');
+  var esc2 = function (x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  if (!v) return '—';
+  if (v === 'missing') return '<span style="color:#f87171">not installed</span>';
+  if (v === 'unknown') return '<span style="color:#fbbf24">unknown</span>';
+  var min = (window.RS && RS.ocrMin) || '5.5.0';
+  var t = function (x) { return String(x).split('.').map(function (n) { return parseInt(n, 10) || 0; }); };
+  var a = t(v), b = t(min), old = false;
+  for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) { old = (a[i] || 0) < (b[i] || 0); break; } }
+  return old ? '<span style="color:#fbbf24" title="Older than ' + esc2(min) + ': the PC is asked to update">' + esc2(v) + ' · update</span>'
+             : '<span style="color:#4ade80">' + esc2(v) + '</span>';
+}

@@ -104,7 +104,9 @@
     return '<table class="nn-t"><thead><tr><th>Rule</th><th>Value</th><th>Changed</th><th></th></tr></thead><tbody>' + rules.map(function (r) {
       var isBool = typeof r.value === 'boolean';
       var inp = isBool ? '<select class="nn-sel" data-rule="' + esc(r.key) + '" style="min-width:90px"><option value="true"' + (r.value ? ' selected' : '') + '>Yes</option><option value="false"' + (!r.value ? ' selected' : '') + '>No</option></select>'
-        : '<input class="nn-sel" data-rule="' + esc(r.key) + '" type="number" min="0" step="any" value="' + esc(r.value) + '" style="min-width:90px;width:100px">';
+        : typeof r.value === 'string'          // text rule, e.g. ocr.min_version "5.5.0" (02/12/2026)
+          ? '<input class="nn-sel" data-rule="' + esc(r.key) + '" type="text" maxlength="40" value="' + esc(r.value) + '" style="min-width:90px;width:100px">'
+          : '<input class="nn-sel" data-rule="' + esc(r.key) + '" type="number" min="0" step="any" value="' + esc(r.value) + '" style="min-width:90px;width:100px">';
       return '<tr><td><b>' + esc(r.label || r.key) + '</b><div class="nn-desc">' + esc(r.key) + (r.note ? ' · ' + esc(r.note) : '') + '</div></td><td>' + inp + '</td>' +
         '<td class="nn-muted">' + esc(r.updated_by || '-') + '<div class="nn-desc">' + esc(when(r.updated_at)) + '</div></td>' +
         '<td style="text-align:right"><button class="nn-btn" data-save="' + esc(r.key) + '">Save</button></td></tr>';
@@ -113,7 +115,8 @@
   function saveRule(key) {
     var c = sb(), el = document.querySelector('[data-rule="' + key + '"]'); if (!c || !el) return;
     var r = rules.filter(function (x) { return x.key === key; })[0];
-    var v = typeof r.value === 'boolean' ? el.value === 'true' : Number(el.value);
+    var v = typeof r.value === 'boolean' ? el.value === 'true' : typeof r.value === 'string' ? String(el.value || '').trim() : Number(el.value);
+    if (typeof v === 'string' && !v) { toast('Enter a value', 'error'); return; }
     if (typeof v === 'number' && !isFinite(v)) { toast('Enter a number', 'error'); return; }
     c.rpc('admin_app_rule_save', { p_key: key, p_value: v }).then(function (x) {
       if (x.error) { toast(x.error.message, 'error'); return; }
