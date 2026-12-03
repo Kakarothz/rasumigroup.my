@@ -79,10 +79,10 @@
     var sa = document.getElementById('no-sync-all'); if (sa) sa.onclick = function () { syncNow('ALL', sa); };
     v.querySelectorAll('.no-sync').forEach(function (b) { b.onclick = function () { syncNow(b.getAttribute('data-b'), b); }; });
     v.querySelectorAll('[data-sw]').forEach(function (b) {
-      b.onclick = function () {
+      b.onclick = async function () {
         var on = !b.classList.contains('on'), name = b.getAttribute('data-sw'), br = b.getAttribute('data-b');
         var lbl = (SW.filter(function (x) { return x[0] === name; })[0] || [])[1];
-        if (!window.confirm(br + ': turn ' + lbl + ' ' + (on ? 'ON' : 'OFF') + '?')) return;
+        if (!await rConfirm(br + ': turn ' + lbl + ' ' + (on ? 'ON' : 'OFF') + '?')) return;
         storeSwitch(br, name, on);
       };
     });
@@ -165,17 +165,17 @@
       }).join('') + '</div></div></div>';
     v.innerHTML = h;
     bindCommon(v);
-    v.querySelectorAll('[data-dsr-on]').forEach(function (b) { b.onclick = function () {
+    v.querySelectorAll('[data-dsr-on]').forEach(function (b) { b.onclick = async function () {
       var on = !b.classList.contains('on'), br = b.getAttribute('data-dsr-on');
-      if (!window.confirm('Daily Sales ' + br + ': turn ' + (on ? 'ON' : 'OFF') + '?')) return;
+      if (!await rConfirm('Daily Sales ' + br + ': turn ' + (on ? 'ON' : 'OFF') + '?')) return;
       dsrSet(br, { p_enabled: on }, 'Daily Sales ' + br + ' ' + (on ? 'ON' : 'OFF'));
     }; });
     v.querySelectorAll('[data-dsr-time]').forEach(function (i) { i.onchange = function () { if (i.value) dsrSet(i.getAttribute('data-dsr-time'), { p_send_at: i.value }, 'Report time ' + i.value); }; });
     v.querySelectorAll('[data-dsr-pic]').forEach(function (s) { s.onchange = function () { dsrSet(s.getAttribute('data-dsr-pic'), { p_pic: s.value }, 'PIC changed'); }; });
-    v.querySelectorAll('[data-dsr-act]').forEach(function (b) { b.onclick = function () {
+    v.querySelectorAll('[data-dsr-act]').forEach(function (b) { b.onclick = async function () {
       var br = b.getAttribute('data-b'), act = b.getAttribute('data-dsr-act'), di = v.querySelector('[data-dsr-date="' + br + '"]'), dt = di && di.value;
       if (!dt) return;
-      if (!window.confirm((act === 'resend' ? 'Send the ' : 'Build again the ') + br + ' report of ' + dmy(dt) + '?')) return;
+      if (!await rConfirm((act === 'resend' ? 'Send the ' : 'Build again the ') + br + ' report of ' + dmy(dt) + '?')) return;
       var c = sb(); b.disabled = true;
       c.rpc('admin_dsr_action', { p_branch: br, p_date: dt, p_action: act }).then(function (r) {
         b.disabled = false;

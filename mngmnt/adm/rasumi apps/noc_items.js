@@ -94,13 +94,13 @@
       '<div class="nn-tabs"><button class="nn-tab" data-tab="JHEV">JHEV approval<span class="ni-n"></span></button><button class="nn-tab" data-tab="DISCONT">Discontinued<span class="ni-n"></span></button></div>' +
       '<div class="nn-b" id="ni-body"></div><div class="nn-ftr"><span class="nn-muted">Changes apply in Rasumi Apps within 2 minutes.</span><span style="margin-left:auto"></span><button class="nn-btn" id="ni-close">Close</button></div></div>';
     document.body.appendChild(o);
-    o.addEventListener('click', function (e) {
+    o.addEventListener('click', async function (e) {
       var t = e.target, b;
       if (t === o || t.closest('.nn-close') || t.id === 'ni-close') { o.remove(); return; }
       if ((b = t.closest('.nn-tab'))) { tab = b.getAttribute('data-tab'); q = ''; render(); return; }
       if ((b = t.closest('[data-tg]'))) {
         var code = b.getAttribute('data-tg'), x = (data.items || []).filter(function (i) { return i.item_code === code; })[0];
-        if (x && x.active && !window.confirm('Remove ' + code + CTL[tab].off_q)) return;
+        if (x && x.active && !await rConfirm('Remove ' + code + CTL[tab].off_q)) return;
         save(code, !(x && x.active)); return;
       }
       if (t.id === 'ni-add-btn') {

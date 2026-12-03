@@ -328,7 +328,7 @@
     document.getElementById('ua-cancel').onclick = function () { pop.classList.remove('on'); pop.innerHTML = ''; };
     document.getElementById('ua-go').onclick = function () { bulkRun(act, this); };
   }
-  function bulkRun(act, btn) {
+  async function bulkRun(act, btn) {
     var names = picked(), val = null, label = '';
     var pv = document.getElementById('ua-pv');
     if (act === 'add_apps' || act === 'remove_apps') {
@@ -341,7 +341,7 @@
     else if (act === 'status') { val = { status: pv.value }; label = pv.value === 'DISABLED' ? 'DISABLE' : 'enable'; }
     else if (act === 'apply_template') { label = pv.value === 'exact' ? 'match template exactly' : 'add missing template apps'; }
     else if (act === 'resend_invite') { label = 'resend invitation e-mail'; }
-    if (!window.confirm('Confirm: ' + label + ' for ' + names.length + ' user(s)?\n\nEvery change is saved in the Audit log.')) return;
+    if (!await rConfirm('Confirm: ' + label + ' for ' + names.length + ' user(s)?\n\nEvery change is saved in the Audit log.')) return;
     btn.disabled = true;
     var job;
     if (act === 'apply_template') {
@@ -401,7 +401,7 @@
     p.querySelectorAll('.ua-tpl').forEach(function (card) {
       var d = card.getAttribute('data-d');
       card.querySelectorAll('[data-a]').forEach(function (b) {
-        b.onclick = function () {
+        b.onclick = async function () {
           var a = b.getAttribute('data-a');
           if (a === 'save') {
             var apps = Array.prototype.map.call(card.querySelectorAll('.rh-tags input:checked'), function (i) { return i.value; });
@@ -414,7 +414,7 @@
           var msg = a === 'exact'
             ? 'Match ' + d + ' exactly?\n\nEvery ' + d + ' user (except owner and shared IDs) gets exactly the SAVED template apps. Apps outside the template are REMOVED.\nSave the template first if you changed it.'
             : 'Add the missing SAVED template apps to ' + d + ' users?\nNothing is removed.';
-          if (!window.confirm(msg)) return;
+          if (!await rConfirm(msg)) return;
           b.disabled = true;
           rpc('admin_dept_template_apply', { p_department: d, p_usernames: null, p_mode: a })
             .then(function (r) { toast(d + ': ' + ((r && r.updated) || 0) + ' users updated'); S.dirty = true; loadTemplates(); })

@@ -79,7 +79,7 @@
     pick.notes = (document.getElementById('nr-notes').value || '').trim();
     if (!/^\d+(\.\d+){1,3}$/.test(pick.version)) { msg = 'Enter the app version, e.g. 15.3'; render(); return; }
     if (!pick.notes) { msg = 'Write what changed (shown in the list and the audit log).'; render(); return; }
-    if (!window.confirm('Publish ' + (pick.prev ? pick.changed.length + ' changed file(s)' : 'the web folder') + ' to every PC on Rasumi Apps ' + pick.version + '?')) return;
+    if (!await rConfirm('Publish ' + (pick.prev ? pick.changed.length + ' changed file(s)' : 'the web folder') + ' to every PC on Rasumi Apps ' + pick.version + '?')) return;
     busy = true;
     try {
       for (var i = 0; i < pick.upload.length; i++) {
@@ -163,14 +163,14 @@
       '<div class="nn-tabs"><button class="nn-tab" data-tab="patch">' + I('admin/publish', 16) + 'Web patch</button><button class="nn-tab" data-tab="rules">' + I('admin/commands', 16) + 'App rules</button><button class="nn-tab" data-tab="devices">' + I('device_desktop', 16) + 'Devices</button></div>' +
       '<div class="nn-b" id="nr-body"></div><div class="nn-ftr"><span class="nn-muted">Python and agent changes still need a normal release.</span><span style="margin-left:auto"></span><button class="nn-btn" id="nr-close">Close</button></div></div>';
     document.body.appendChild(o);
-    o.addEventListener('click', function (e) {
+    o.addEventListener('click', async function (e) {
       var t = e.target, b;
-      if (t === o || t.closest('.nn-close') || t.id === 'nr-close') { if (busy && !window.confirm('Publishing is running. Close anyway?')) return; o.remove(); return; }
+      if (t === o || t.closest('.nn-close') || t.id === 'nr-close') { if (busy && !await rConfirm('Publishing is running. Close anyway?')) return; o.remove(); return; }
       if ((b = t.closest('.nn-tab'))) { tab = b.getAttribute('data-tab'); render(); return; }
       if (t.id === 'nr-publish') { publish(); return; }
       if ((b = t.closest('[data-revoke]'))) {
         var id = b.getAttribute('data-revoke');
-        if (!window.confirm('Revoke web patch #' + id + '? PCs go back to the files of their installed version.')) return;
+        if (!await rConfirm('Revoke web patch #' + id + '? PCs go back to the files of their installed version.')) return;
         sb().rpc('admin_web_patch_revoke', { p_id: Number(id) }).then(function (r) { if (r.error) toast(r.error.message, 'error'); else { toast('Patch #' + id + ' revoked', 'success'); load(); } });
         return;
       }

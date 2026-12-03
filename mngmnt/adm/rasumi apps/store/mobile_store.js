@@ -520,7 +520,7 @@ async function submitTransferQueueConfirm() {
         await loadMobMasterlist(); // confirmed lines actually moved stock now
 
         if (data.remaining === 0) {
-            alert(`✅ ${succeeded} item(s) confirmed. Transfer Queue cleared.`);
+            rAlert(`✅ ${succeeded} item(s) confirmed. Transfer Queue cleared.`);
             closeTransferQueueModal();
             return;
         }
@@ -535,12 +535,12 @@ async function submitTransferQueueConfirm() {
             renderTransferQueueLines();
         }
         if (failed.length) {
-            alert(`${succeeded} confirmed, ${failed.length} failed:\n` + failed.map((f) => `• ${f.sku}: ${f.message}`).join("\n"));
+            rAlert(`${succeeded} confirmed, ${failed.length} failed:\n` + failed.map((f) => `• ${f.sku}: ${f.message}`).join("\n"));
         } else {
-            alert(`✅ ${succeeded} item(s) confirmed.`);
+            rAlert(`✅ ${succeeded} item(s) confirmed.`);
         }
     } catch (e) {
-        alert("❌ " + e.message);
+        rAlert("❌ " + e.message);
     } finally {
         if (confirmBtn) confirmBtn.disabled = false;
     }
@@ -659,7 +659,7 @@ function handleProfileAvatarSelect(input) {
     const file = input.files && input.files[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-        alert("Please choose an image file.");
+        rAlert("Please choose an image file.");
         return;
     }
 
@@ -682,10 +682,10 @@ function handleProfileAvatarSelect(input) {
             pendingAvatarChanged = true;
             renderProfileSettingsAvatarPreview(dataUrl);
         };
-        img.onerror = () => alert("Could not read that image — please try a different file.");
+        img.onerror = () => rAlert("Could not read that image — please try a different file.");
         img.src = reader.result;
     };
-    reader.onerror = () => alert("Could not read that file.");
+    reader.onerror = () => rAlert("Could not read that file.");
     reader.readAsDataURL(file);
 }
 
@@ -1091,7 +1091,7 @@ async function downloadMobDelivery(itemId, btn, signed) {
         }
         if (!res.ok) {
             const j = await res.json().catch(() => ({}));
-            alert(j.message || "Could not download the invoice.");
+            rAlert(j.message || "Could not download the invoice.");
             if (btn) btn.disabled = false;
             return;
         }
@@ -1106,7 +1106,7 @@ async function downloadMobDelivery(itemId, btn, signed) {
         setTimeout(() => URL.revokeObjectURL(url), 30000);
         loadMobDelivery();                         // the line moves to History
     } catch (e) {
-        alert("Could not download the invoice.");
+        rAlert("Could not download the invoice.");
         if (btn) btn.disabled = false;
     }
 }
@@ -1644,10 +1644,10 @@ function addToMobReceiveCart() {
     const batch = document.getElementById("mob-rcv-batch").value.trim();
     const exp = document.getElementById("mob-rcv-exp").value;
 
-    if (!sku || !qty || qty <= 0) return alert("Please select an item and enter a valid quantity.");
-    if (!batch) return alert("Batch number is required.");
+    if (!sku || !qty || qty <= 0) return rAlert("Please select an item and enter a valid quantity.");
+    if (!batch) return rAlert("Batch number is required.");
     if (mobReceiveCart.some((l) => l.sku === sku && l.batch === batch)) {
-        return alert(`${sku} (batch ${batch}) is already in the cart — remove it first if you need to change it.`);
+        return rAlert(`${sku} (batch ${batch}) is already in the cart — remove it first if you need to change it.`);
     }
 
     const product = masterlistData.find((p) => p.sku === sku);
@@ -1704,10 +1704,10 @@ async function submitMobReceiveCart() {
 
         const failed = (data.line_results || []).filter((r) => !r.success);
         if (failed.length) {
-            alert(`⚠️ Receipt ${data.receipt_no} posted, but ${failed.length} line(s) failed:\n` +
+            rAlert(`⚠️ Receipt ${data.receipt_no} posted, but ${failed.length} line(s) failed:\n` +
                 failed.map((f) => `${f.sku}: ${f.message}`).join("\n"));
         } else {
-            alert(`✅ Stock receive posted (${data.receipt_no}) — ${data.total_items} item(s), ${data.total_qty} box(es) total.`);
+            rAlert(`✅ Stock receive posted (${data.receipt_no}) — ${data.total_items} item(s), ${data.total_qty} box(es) total.`);
         }
         mobReceiveCart = [];
         document.getElementById("mob-rcv-po").value = "";
@@ -1715,7 +1715,7 @@ async function submitMobReceiveCart() {
         await loadMobMasterlist();
         switchMobTab("masterlist");
     } catch (err) {
-        alert("❌ Failed to submit receive: " + err.message);
+        rAlert("❌ Failed to submit receive: " + err.message);
     }
 }
 
@@ -1730,8 +1730,8 @@ async function submitMobReceiveCart() {
 // rather than silently reassigning already-added lines to the new branch.
 let mobTransferCart = []; // { sku, name, qty }
 
-function onMobTransferDestChanged() {
-    if (mobTransferCart.length && !confirm("Changing the destination will clear your current transfer cart. Continue?")) {
+async function onMobTransferDestChanged() {
+    if (mobTransferCart.length && !await rConfirm("Changing the destination will clear your current transfer cart. Continue?")) {
         // Revert the select back to whatever destination the cart was built for.
         document.getElementById("mob-trf-dest").value = mobTransferCart._dest || document.getElementById("mob-trf-dest").value;
         return;
@@ -1746,8 +1746,8 @@ function addToMobTransferCart() {
     const sku = skuSel.value;
     const qty = parseInt(document.getElementById("mob-trf-qty").value, 10);
 
-    if (!sku || !qty || qty <= 0) return alert("Please select an item and enter a valid quantity.");
-    if (mobTransferCart.some((l) => l.sku === sku)) return alert(`${sku} is already in the cart — remove it first if you need to change the qty.`);
+    if (!sku || !qty || qty <= 0) return rAlert("Please select an item and enter a valid quantity.");
+    if (mobTransferCart.some((l) => l.sku === sku)) return rAlert(`${sku} is already in the cart — remove it first if you need to change the qty.`);
 
     const product = masterlistData.find((p) => p.sku === sku);
     mobTransferCart.push({ sku, name: (product && product.name) || sku, qty });
@@ -1804,12 +1804,12 @@ async function submitMobTransferCart() {
         // confirm authority reviews it in the Transfer Queue (header bell),
         // same as desktop. No point refreshing masterlist/bin card here,
         // since nothing on hand has changed yet.
-        alert(`📥 ${lines.length} item(s) queued for transfer to ${dest} — review/confirm from the notification bell.`);
+        rAlert(`📥 ${lines.length} item(s) queued for transfer to ${dest} — review/confirm from the notification bell.`);
         mobTransferCart = [];
         renderMobTransferCart();
         await refreshNotifBadge();
         switchMobTab("dash");
     } catch (err) {
-        alert("❌ Failed to submit transfer: " + err.message);
+        rAlert("❌ Failed to submit transfer: " + err.message);
     }
 }

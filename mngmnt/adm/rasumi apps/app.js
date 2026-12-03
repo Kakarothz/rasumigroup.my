@@ -1520,12 +1520,12 @@
       .catch(function (e) { rToast('Error: ' + e.message, 'error'); });
   };
 
-  window.rRemoveAdmin = function (email) {
+  window.rRemoveAdmin = async function (email) {
     if (!RS.supa) { rToast('Supabase not available', 'error'); return; }
     // Hard delete — admin_users only stores current state, so once removed
     // there's no undo. Confirm first; this was previously a single click
     // with zero confirmation for an unrecoverable action.
-    if (!window.confirm('Remove admin access for ' + email + '? This cannot be undone.')) return;
+    if (!await rConfirm('Remove admin access for ' + email + '? This cannot be undone.')) return;
     RS.supa.from('admin_users').delete().eq('email', email).then(function (res) {
       if (res.error) throw new Error(res.error.message);
       rToast('Removed: ' + email, 'success');
@@ -2642,8 +2642,8 @@
     });
   };
   window._rNtReadAll = function () { RS.supa.rpc('rpc_notif_mark_read', { p_ids: null }).then(function () { _ntLoad(); }); };
-  window._rNtResolveAll = function () {
-    if (!window.confirm('Resolve all open notifications?')) return;
+  window._rNtResolveAll = async function () {
+    if (!await rConfirm('Resolve all open notifications?')) return;
     var ids = _nt.items.map(function (x) { return x.id; });
     var req = RS.supa.rpc('rpc_notif_resolve', { p_ids: null });
     _nt.sliding = (_nt.sliding || 0) + 1;                // every open row slides out together, then the list repaints
@@ -3853,13 +3853,14 @@
         if (r && !r.error && r.data && typeof r.data === 'object') { RS._devLabels = r.data; RS._sideHash = null; updateSideNodeList(); }
       }, function () { });
     }
+    // Owner 03/12/2026: show the login ID (username), the full name only in the tooltip.
     var _lbl = function (d) {
       var x = (RS._devLabels || {})[d.id];
-      if (!x || !x.label) return '';
-      var t = String(x.label).trim();
-      if (t === t.toUpperCase() || t === t.toLowerCase()) t = t.toLowerCase().replace(/(^|[\s.@'-])([a-z])/g, function (m, p1, c) { return p1 + c.toUpperCase(); });
-      return t;
+      if (!x || !x.username) return '';
+      var u = String(x.username).trim().toLowerCase();
+      return u === 'mustaqim' ? 'Super Admin' : u;   // owner ID stays concealed, same as the Device Fleet ID column
     };
+    var _lblName = function (d) { var x = (RS._devLabels || {})[d.id]; return x && x.label ? String(x.label).trim() : ''; };
     var newHash = devs.map(function (d) { return d.id + '|' + d._status + '|' + (d.id === selId ? '1' : '0') + '|' + _lbl(d); }).join(',');
     if (panel.innerHTML && RS._sideHash === newHash) return;
     RS._sideHash = newHash;
@@ -3872,7 +3873,7 @@
       return '<div class="r-node-card' + (d.id === selId ? ' active' : '') + '" onclick="rSelectNode(\'' + esc(d.id) + '\')">' +
         '<span class="r-nc-dot ' + d._status + '"></span>' +
         '<div class="r-nc-info">' +
-        (_lbl(d) ? '<div class="r-nc-host r-nc-person" title="' + esc(_lbl(d)) + ' · ' + esc(d.id) + '">' + esc(_lbl(d)) + '</div>'
+        (_lbl(d) ? '<div class="r-nc-host r-nc-person" title="' + esc(_lblName(d) || _lbl(d)) + ' · ' + esc(d.id) + '">' + esc(_lbl(d)) + '</div>'
                  : '<div class="r-nc-host">' + esc(d.id) + '</div>') +
         '<div class="r-nc-time"' + onlineAttr + '>' + timeText + '</div>' +
         '</div>' +
@@ -5455,6 +5456,7 @@
         case 'id': av = (RS._devBranchMap && RS._devBranchMap[(a.hostname || '').toLowerCase()] || '').toLowerCase(); bv = (RS._devBranchMap && RS._devBranchMap[(b.hostname || '').toLowerCase()] || '').toLowerCase(); break;
         case 'branch': av = _branchName((RS._devBranchMap && RS._devBranchMap[(a.hostname || '').toLowerCase()]) || '').toLowerCase(); bv = _branchName((RS._devBranchMap && RS._devBranchMap[(b.hostname || '').toLowerCase()]) || '').toLowerCase(); break;
         case 'status': av = a._status || ''; bv = b._status || ''; break;
+        case 'users': av = (_devU(a) || {}).n_users || 0; bv = (_devU(b) || {}).n_users || 0; break;
         case 'job': av = (a.current_job || '').toLowerCase(); bv = (b.current_job || '').toLowerCase(); break;
         case 'version': av = parseFloat(a.version) || 0; bv = parseFloat(b.version) || 0; break;
         case 'heartbeat': av = (a.last_heartbeat || a.last_seen || '').toString(); bv = (b.last_heartbeat || b.last_seen || '').toString(); break;
@@ -5492,16 +5494,72 @@
     return _JOB_LABEL[lower] || raw.toUpperCase();
   }
 
+  // ── Shared PCs (03/12/2026): which login IDs use each PC, from app_user_sessions (admin_device_users) ──
+  RS._devView = RS._devView || 'all';
+  RS._devOpen = RS._devOpen || {};
+  function _devU(d) { return (RS._devUsers || {})[String((d && d.id) || '').trim().toLowerCase()] || null; }
+  function _devLoadUsers() {
+    if (!RS.supa || RS.userRole !== 'superadmin') return;
+    if (RS._devUsersAt && Date.now() - RS._devUsersAt < 60000) return;
+    RS._devUsersAt = Date.now();
+    RS.supa.rpc('admin_device_users', { p_days: 30 }).then(function (r) {
+      if (!r || r.error || !r.data || typeof r.data !== 'object') return;
+      RS._devUsers = r.data;
+      if (RS.route === 'r-devices') rFilterDevices(($r('r-dev-filter') || {}).value || '');
+    }, function () { });
+  }
+  function _devViewOk(d) {
+    var u = _devU(d), n = u ? u.n_users : 0;
+    return RS._devView === 'all' || (RS._devView === 'shared' ? n > 1 : n <= 1);
+  }
+  function _devUid(u) { return u === 'mustaqim' ? 'Super Admin' : u; }
+  function _devUsersRow(d, host) {
+    var u = _devU(d); if (!u || !(u.users || []).length) return '';
+    var tot = u.logins || 1;
+    var rows = u.users.map(function (x) {
+      var pc = Math.round((x.n || 0) / tot * 100);
+      return '<tr><td class="r-font-mono" style="color:#e2e8f0">' + esc(_devUid(x.u)) +
+        (x.team ? ' <span class="r-badge r-badge-warn" style="font-size:9px;margin-left:4px" title="Team / old shared ID, not a personal sign-up">TEAM ID</span>' : '') +
+        (x.name && x.u !== 'mustaqim' ? '<div style="font-size:10px;color:#64748b;font-family:var(--rc-font)">' + esc(x.name) + '</div>' : '') + '</td>' +
+        '<td style="font-size:11px;color:#94a3b8">' + esc(x.dept || '—') + '</td>' +
+        '<td style="font-size:11px;color:#94a3b8">' + esc(x.branch || 'HQ') + '</td>' +
+        '<td style="text-align:right;color:#e2e8f0">' + (x.n || 0) + '</td>' +
+        '<td><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden"><div style="height:100%;width:' + pc + '%;background:#D97757"></div></div><span style="font-size:10px;color:#94a3b8;width:30px;text-align:right">' + pc + '%</span></div></td>' +
+        '<td style="font-size:11px">' + fmtTs(x.last) + '</td></tr>';
+    }).join('');
+    return '<tr class="r-dev-users" data-dev-users="' + host + '"' + (RS._devOpen[d.id] ? '' : ' style="display:none"') + '><td></td><td colspan="9" style="padding:6px 10px 12px;background:rgba(255,255,255,.015)">' +
+      '<div style="font-size:10px;letter-spacing:.08em;color:#64748b;margin:2px 0 6px">IDS ON THIS PC · LAST 30 DAYS · ' + u.n_users + ' ID' + (u.n_users > 1 ? 'S' : '') + ' · ' + tot + ' LOGINS</div>' +
+      '<table class="r-table" style="margin:0"><thead><tr><th style="width:230px">ID</th><th style="width:110px">Department</th><th style="width:70px">Branch</th><th style="width:60px;text-align:right">Logins</th><th>Share</th><th style="width:150px">Last login</th></tr></thead><tbody>' + rows + '</tbody></table></td></tr>';
+  }
+  window.rDevToggleUsers = function (host) {
+    RS._devOpen[host] = !RS._devOpen[host];
+    var tr = document.querySelector('tr[data-dev-users="' + (window.CSS && CSS.escape ? CSS.escape(host) : host) + '"]');
+    if (tr) tr.style.display = RS._devOpen[host] ? '' : 'none';
+    var ic = document.getElementById('devcaret-' + host);
+    if (ic) ic.className = 'fa-solid fa-chevron-' + (RS._devOpen[host] ? 'down' : 'right');
+  };
+  window.rDevView = function (v) {
+    RS._devView = v;
+    document.querySelectorAll('[data-dev-view]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-dev-view') === v); });
+    rFilterDevices(($r('r-dev-filter') || {}).value || '');
+  };
+  function _devViewChips() {
+    var all = Object.values(RS.devices), sh = all.filter(function (d) { var u = _devU(d); return u && u.n_users > 1; }).length;
+    var b = function (v, t) { return '<button class="r-btn-sm' + (RS._devView === v ? ' active' : '') + '" data-dev-view="' + v + '" onclick="rDevView(\'' + v + '\')"' + (RS._devView === v ? ' style="border-color:#D97757;color:#D97757"' : '') + '>' + t + '</button>'; };
+    return '<span id="r-dev-views" style="display:inline-flex;gap:6px;margin-right:8px">' + b('all', 'All (' + all.length + ')') + b('shared', 'Shared PCs (' + sh + ')') + b('personal', 'Personal (' + (all.length - sh) + ')') + '</span>';
+  }
+
   function renderDevices() {
-    var devs = _devSortedDevs(Object.values(RS.devices));
+    _devLoadUsers();
+    var devs = _devSortedDevs(Object.values(RS.devices).filter(_devViewOk));
     var view = $r('r-view-area');
     if (!view) return;
     view.innerHTML =
       '<div class="r-panel">' +
       '<div class="r-panel-hdr">' +
       '<h3><i class="fa-solid fa-server"></i> All Machines (' + devs.length + ')</h3>' +
-      '<div class="r-filter-bar">' +
-      '<input class="r-filter-input" id="r-dev-filter" placeholder="Filter hostname…" oninput="rFilterDevices(this.value)">' +
+      '<div class="r-filter-bar">' + _devViewChips() +
+      '<input class="r-filter-input" id="r-dev-filter" placeholder="Filter hostname or ID…" oninput="rFilterDevices(this.value)">' +
       '<select class="r-filter-sel" id="r-dev-stat" onchange="rFilterDevices($r(\'r-dev-filter\').value)">' +
       '<option value="">All Status</option>' +
       '<option value="online">Online</option>' +
@@ -5516,7 +5574,8 @@
       '<th style="width:32px"></th>' +
       _devTh('Hostname', 'hostname', '200px') +
       _devTh('ID', 'id', '110px') +
-      _devTh('Branch', 'branch', '100px') +
+      _devTh('Branch', 'branch', '80px') +
+      _devTh('Users (30 days)', 'users', '130px') +
       _devTh('Status', 'status', '90px') +
       _devTh('Current Job', 'job', '130px') +
       _devTh('Version', 'version', '75px') +
@@ -5544,13 +5603,15 @@
   };
 
   function devRows(devs) {
-    if (!devs.length) return '<tr><td colspan="9" class="r-empty-td">No machines reporting. Ensure Rasumi Apps is running.</td></tr>';
+    if (!devs.length) return '<tr><td colspan="10" class="r-empty-td">' + (RS._devView === 'all' ? 'No machines reporting. Ensure Rasumi Apps is running.' : 'No machines in this view.') + '</td></tr>';
     var isSuperAdmin = RS.userRole === 'superadmin';
     return devs.map(function (d) {
       var sc = { online: 'r-badge-ok', stale: 'r-badge-warn', offline: 'r-badge-err' }[d._status] || 'r-badge-muted';
       var branchId = (d.branch_id || (RS._devBranchMap && RS._devBranchMap[(d.hostname || '').toLowerCase()]) || '').toLowerCase();
       var branchDisp = _branchName(branchId);
       var isOwner = branchDisp === 'SUPER ADMIN';  // covers 'mustaqim' OR 'super admin' in logs
+      var du = _devU(d), shared = du && du.n_users > 1;
+      var brCell = du && du.branch ? du.branch : branchDisp;
       var safeHost = esc(d.id);
 
       // ID column — mustaqim masked for non-superadmins; permanently concealed
@@ -5585,17 +5646,21 @@
           ? '<span style="color:#334155">—</span>'
           : '<span style="color:#475569;font-size:11px">IDLE</span>';
 
+      var usersCell = !du ? '<span style="color:#334155">—</span>'
+        : shared ? '<button class="r-badge r-badge-warn" style="cursor:pointer;border:none;font-family:inherit" title="Show the IDs that use this PC" onclick="event.stopPropagation();rDevToggleUsers(\'' + safeHost + '\')">Shared · ' + du.n_users + ' IDs</button>'
+        : '<span style="font-size:11px;color:#64748b;cursor:pointer" title="Show logins" onclick="event.stopPropagation();rDevToggleUsers(\'' + safeHost + '\')">1 ID · ' + (du.logins || 0) + ' logins</span>';
       return '<tr onclick="rNav(\'r-device:' + safeHost + '\')" style="cursor:pointer">' +
         '<td><span class="r-status-dot ' + d._status + '"></span></td>' +
-        '<td class="r-font-mono">' + safeHost + '</td>' +
+        '<td class="r-font-mono">' + (du ? '<i id="devcaret-' + safeHost + '" class="fa-solid fa-chevron-' + (RS._devOpen[d.id] ? 'down' : 'right') + '" style="font-size:9px;color:#64748b;margin-right:6px;cursor:pointer;width:9px" onclick="event.stopPropagation();rDevToggleUsers(\'' + safeHost + '\')"></i>' : '<i style="display:inline-block;width:15px"></i>') + safeHost + '</td>' +
         idCell +
-        '<td style="font-size:11px;color:#94a3b8">' + esc(branchDisp) + '</td>' +
+        '<td style="font-size:11px;color:#94a3b8">' + esc(brCell) + '</td>' +
+        '<td>' + usersCell + '</td>' +
         '<td><span class="r-badge ' + sc + '">' + d._status.toUpperCase() + '</span></td>' +
         '<td>' + jobCell + '</td>' +
         '<td style="color:#94a3b8">' + esc(d.version || '—') + '</td>' +
         '<td>' + fmtTs(d.last_heartbeat || d.last_seen) + '</td>' +
         '<td><button class="r-btn-sm" onclick="event.stopPropagation();rNav(\'r-device:' + safeHost + '\')">Detail →</button></td>' +
-        '</tr>';
+        '</tr>' + _devUsersRow(d, safeHost);
     }).join('');
   }
 
@@ -5625,10 +5690,12 @@
     var stat = ($r('r-dev-stat') || {}).value || '';
     var lq = (q || '').toLowerCase();
     var devs = _devSortedDevs(Object.values(RS.devices).filter(function (d) {
-      return (!lq || d.id.toLowerCase().indexOf(lq) !== -1) && (!stat || d._status === stat);
+      var u = _devU(d), ids = u ? (u.users || []).map(function (x) { return x.u; }).join(' ') : '';
+      return (!lq || d.id.toLowerCase().indexOf(lq) !== -1 || ids.indexOf(lq) !== -1) && (!stat || d._status === stat) && _devViewOk(d);
     }));
     var tbody = $r('r-dev-tbody');
     if (tbody) tbody.innerHTML = devRows(devs);
+    var vw = $r('r-dev-views'); if (vw) vw.outerHTML = _devViewChips();
   };
 
   // ── DEVICE DETAIL ──────────────────────────────────────────
@@ -6899,8 +6966,8 @@
     });
     b.innerHTML = h + '</tbody></table></div></div>';
   }
-  window.rEtSource = function (code, on) {
-    var reason = on ? null : prompt('Reason for turning ' + code + ' off (shown in the portal):', 'Turned off by admin');
+  window.rEtSource = async function (code, on) {
+    var reason = on ? null : await rAsk('Reason for turning ' + code + ' off (shown in the portal):', 'Turned off by admin');
     if (!on && reason === null) { window.rEtLoad(); return; }
     RS.supa.rpc('etender_admin_action', { p_action: 'SOURCE', p_data: on ? { code: code, active: true } : { code: code, active: false, reason: reason } }).then(function (res) {
       if (res.error) { rToast('Save failed: ' + res.error.message, 'error'); return; }
@@ -6977,8 +7044,8 @@
       rToast('Document saved', 'success'); window.rEtLoad();
     });
   };
-  window.rEtDocDel = function (id) {
-    if (!confirm('Delete this document?')) return;
+  window.rEtDocDel = async function (id) {
+    if (!await rConfirm('Delete this document?')) return;
     RS.supa.rpc('etender_admin_action', { p_action: 'DOC_DEL', p_data: { id: id } }).then(function (res) { if (res.error) { rToast(res.error.message, 'error'); return; } rToast('Document deleted', 'success'); window.rEtLoad(); });
   };
   function _etUsers(b) {
@@ -7018,7 +7085,7 @@
     b.innerHTML = h;
   }
   window.rEtCatalog = function () { RS.supa.rpc('etender_admin_action', { p_action: 'CATALOG', p_data: {} }).then(function (res) { if (res.error) { rToast(res.error.message, 'error'); return; } rToast('Catalog rebuilt', 'success'); window.rEtLoad(); }); };
-  window.rEtRuleDel = function (id) { if (!confirm('Remove this keyword?')) return; RS.supa.rpc('etender_admin_action', { p_action: 'RULE_DEL', p_data: { id: id } }).then(function (res) { if (res.error) { rToast(res.error.message, 'error'); return; } rToast('Keyword removed', 'success'); window.rEtLoad(); }); };
+  window.rEtRuleDel = async function (id) { if (!await rConfirm('Remove this keyword?')) return; RS.supa.rpc('etender_admin_action', { p_action: 'RULE_DEL', p_data: { id: id } }).then(function (res) { if (res.error) { rToast(res.error.message, 'error'); return; } rToast('Keyword removed', 'success'); window.rEtLoad(); }); };
 
   function renderPoAutoEmail() {
     var view = $r('r-view-area');
@@ -7518,9 +7585,9 @@
       _poGmail($r('r-po-body'));
     });
   };
-  window.rPoGmailGroupRevoke = function (gid) {
+  window.rPoGmailGroupRevoke = async function (gid) {
     var ms = _poGGroups[gid] || []; if (!ms.length) return;
-    if (!confirm('REVOKE the Gmail connection on ALL ' + ms.length + ' devices?\n\n' + ms.join('\n') + '\n\nEach purchaser must reconnect Gmail.')) return;
+    if (!await rConfirm('REVOKE the Gmail connection on ALL ' + ms.length + ' devices?\n\n' + ms.join('\n') + '\n\nEach purchaser must reconnect Gmail.')) return;
     Promise.all(ms.map(function (m) { return RS.supa.rpc('po_admin_gmail_revoke', { p_machine_id: m }); })).then(function (rs) {
       var bad = rs.filter(function (r) { return r.error; });
       if (bad.length) rToast('Failed on ' + bad.length + ' device(s): ' + bad[0].error.message, 'error');
@@ -7563,13 +7630,13 @@
     });
   };
 
-  window.rPoGmailAct = function (act, machine) {
+  window.rPoGmailAct = async function (act, machine) {
     var map = {
       unlock: ['po_admin_2fa_unlock', 'Clear the 2FA lockout for ' + machine + '?'],
       reset: ['po_admin_2fa_reset', 'RESET 2FA for ' + machine + '? TOTP/email 2FA and recovery codes will be deleted; the purchaser must set it up again.'],
       revoke: ['po_admin_gmail_revoke', 'REVOKE the Gmail connection for ' + machine + '? The purchaser must reconnect Gmail.']
     };
-    var a = map[act]; if (!a || !confirm(a[1])) return;
+    var a = map[act]; if (!a || !await rConfirm(a[1])) return;
     RS.supa.rpc(a[0], { p_machine_id: machine }).then(function (res) {
       if (res.error) { rToast('Failed: ' + res.error.message, 'error'); return; }
       rToast('Done', 'success');
@@ -7782,9 +7849,9 @@
       });
   };
 
-  window.rPoStaticDel = function (id) {
+  window.rPoStaticDel = async function (id) {
     var a = _poStaticCache.filter(function (x) { return x.id === id; })[0] || {};
-    if (!confirm('Remove "' + (a.file_name || id) + '" from automatic attachments? Drafts will no longer include it.')) return;
+    if (!await rConfirm('Remove "' + (a.file_name || id) + '" from automatic attachments? Drafts will no longer include it.')) return;
     RS.supa.rpc('po_admin_static_delete', { p_id: id }).then(function (res) {
       if (res.error) { rToast('Remove failed: ' + res.error.message, 'error'); return; }
       rToast('Removed', 'success');
@@ -7844,11 +7911,11 @@
     var bad = _poBadEmails(add.concat(rm));
     if (bad.length) { rToast('Invalid email: ' + bad.join(', '), 'error'); return; }
     var args = { p_group: grp || null, p_supplier: sup || null, p_brand: brd || null, p_add: add, p_remove: rm };
-    RS.supa.rpc('po_admin_item_bulk_cc', Object.assign({ p_dry_run: true }, args)).then(function (r1) {
+    RS.supa.rpc('po_admin_item_bulk_cc', Object.assign({ p_dry_run: true }, args)).then(async function (r1) {
       if (r1.error) { rToast(r1.error.message, 'error'); return; }
       var msg = 'Matches ' + r1.data + ' item(s) [' + [grp, sup, brd].filter(Boolean).join(' / ') + ']\n' +
         (add.length ? '\nADD CC: ' + add.join(', ') : '') + (rm.length ? '\nREMOVE CC: ' + rm.join(', ') : '') + '\n\nApply?';
-      if (!r1.data || !confirm(msg)) return;
+      if (!r1.data || !await rConfirm(msg)) return;
       RS.supa.rpc('po_admin_item_bulk_cc', Object.assign({ p_dry_run: false }, args)).then(function (r2) {
         if (r2.error) { rToast('Failed: ' + r2.error.message, 'error'); return; }
         rToast('Updated ' + r2.data + ' item(s)', 'success');
@@ -7934,12 +8001,12 @@
     });
   };
 
-  window.rPoRepCcSave = function () {
+  window.rPoRepCcSave = async function () {
     var inp = $r('po-repcc-in'); if (!inp) return;
     var list = inp.value.split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(Boolean);
     var bad = list.filter(function (x) { return !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); });
     if (bad.length) { rToast('Invalid email: ' + bad.join(', '), 'error'); return; }
-    if (!confirm((list.length ? 'Set rep CC to:\n' + list.join('\n') : 'Clear rep CC (no rep CC)') + '\n\nApply to all marked items now?')) return;
+    if (!await rConfirm((list.length ? 'Set rep CC to:\n' + list.join('\n') : 'Clear rep CC (no rep CC)') + '\n\nApply to all marked items now?')) return;
     RS.supa.rpc('po_admin_rep_cc_set', { p_emails: list }).then(function (res) {
       if (res.error) { rToast('Save failed: ' + res.error.message, 'error'); return; }
       rToast('Applied to ' + res.data + ' item(s)', 'success');
@@ -8191,8 +8258,8 @@
     });
   };
 
-  window.rPoTplRestore = function () {
-    if (!confirm('Restore the built-in default for this template? Current text stays in version history.')) return;
+  window.rPoTplRestore = async function () {
+    if (!await rConfirm('Restore the built-in default for this template? Current text stays in version history.')) return;
     RS.supa.rpc('rpc_restore_po_email_default', { p_key: _poTplKey }).then(function (res) {
       if (res.error) { rToast(res.error.message, 'error'); return; }
       rToast('Default restored (v' + res.data + ')', 'success');
@@ -11548,15 +11615,15 @@
     var t = (window._rTips || []).filter(function (x) { return x.id === id; })[0]; if (!t) return;
     _rTipCall('app_tips_admin_save', { p_id: id, p_message: t.message, p_active: t.active, p_app: app || null }, 'Tip audience updated');
   };
-  window.rTipEdit = function (id) {
+  window.rTipEdit = async function (id) {
     var t = (window._rTips || []).filter(function (x) { return x.id === id; })[0]; if (!t) return;
-    var v = window.prompt('Edit tip (max 240 characters):', t.message);
+    var v = await rAsk('Edit tip (max 240 characters):', t.message, { maxLength: 240 });
     if (v == null) return; v = v.trim();
     if (!v) { rToast('Tip cannot be empty', 'warn'); return; }
     _rTipCall('app_tips_admin_save', { p_id: id, p_message: v.slice(0, 240), p_active: t.active, p_app: t.app || null }, 'Tip updated');
   };
-  window.rTipDel = function (id) {
-    if (!window.confirm('Delete this tip?')) return;
+  window.rTipDel = async function (id) {
+    if (!await rConfirm('Delete this tip?')) return;
     _rTipCall('app_tips_admin_delete', { p_id: id }, 'Tip deleted');
   };
 
@@ -12653,7 +12720,7 @@
     }
   };
 
-  window.rPublishRelease = function () {
+  window.rPublishRelease = async function () {
     if (!_canWrite()) { rToast('Read-only — request write access from Super Admin', 'warn'); return; }
     var version = ($r('rel-version') || {}).value || '';
     var url = ($r('rel-url') || {}).value || '';
@@ -12682,7 +12749,7 @@
         rShowFieldWarn('rel-version-warn', '⚠ v' + _liveVer + ' is already live — PCs on it will NOT update. Bump the version (release.py) first.');
         return;
       }
-      if (_cmp < 0 && !window.confirm('v' + version.trim() + ' is LOWER than the live v' + _liveVer + '.\n\nThis is a rollback. Continue?')) return;
+      if (_cmp < 0 && !await rConfirm('v' + version.trim() + ' is LOWER than the live v' + _liveVer + '.\n\nThis is a rollback. Continue?')) return;
     }
 
     // ── URL validation ──────────────────────────────────────────
@@ -13932,11 +13999,11 @@
     _pilotEmails.splice(i, 1); _savePilotEmails();
   };
 
-  window.rSetStoreSso = function () {
+  window.rSetStoreSso = async function () {
     if (RS.userRole !== 'superadmin' || !RS.supa) return;
     var sel = document.getElementById('r-store-sso'); if (!sel) return;
     var mode = sel.value;
-    if (mode === 'all' && !window.confirm('Turn Store Portal sign-on ON for every linked individual ID?\n\nThey will need two-step verification to open the Store Portal.')) { RS.supa.rpc('rpc_store_sso_get').then(function (r) { if (r && r.data && r.data.mode) sel.value = r.data.mode; }); return; }
+    if (mode === 'all' && !await rConfirm('Turn Store Portal sign-on ON for every linked individual ID?\n\nThey will need two-step verification to open the Store Portal.')) { RS.supa.rpc('rpc_store_sso_get').then(function (r) { if (r && r.data && r.data.mode) sel.value = r.data.mode; }); return; }
     RS.supa.rpc('rpc_store_sso_set', { p_mode: mode }).then(function (res) {
       if (res.error) throw new Error(res.error.message);
       rToast('Store Portal sign-on: ' + mode.toUpperCase(), 'success');
@@ -14007,9 +14074,9 @@
       '<div style="text-align:right;"><button onclick="document.getElementById(\'r-prov-rotate\').remove()" style="padding:6px 16px;background:transparent;color:inherit;border:1px solid var(--rc-border,#374151);border-radius:4px;cursor:pointer;font-family:inherit;font-size:11px;">Close</button></div></div>';
     document.body.appendChild(md);
   };
-  window.rRolloutStart = function () {
+  window.rRolloutStart = async function () {
     if (RS.userRole !== 'superadmin' || !RS.supa) return;
-    if (!window.confirm('Start the invitation phase now?\n\nThe 14-day period begins immediately. Invited users can sign up and every legacy-ID login will show the sign-up banner. This cannot be undone.')) return;
+    if (!await rConfirm('Start the invitation phase now?\n\nThe 14-day period begins immediately. Invited users can sign up and every legacy-ID login will show the sign-up banner. This cannot be undone.')) return;
     RS.supa.rpc('rpc_rollout_start').then(function (res) {
       if (res.error) throw new Error(res.error.message);
       if (res.data && res.data.success === false) { rToast(res.data.reason || 'Could not start', 'error'); return; }
@@ -14301,12 +14368,12 @@
     var g = document.querySelector('.rh-grp[data-g="' + key.replace(/"/g, '') + '"]');
     if (g) { g.classList.toggle('closed', !!_huClosed[key]); var i = g.querySelector('.rh-gt i'); if (i) i.className = 'fa-solid fa-chevron-' + (_huClosed[key] ? 'right' : 'down'); }
   };
-  window.rGroupApp = function (br, dp, app, on) {
+  window.rGroupApp = async function (br, dp, app, on) {
     if (!RS.supa) return;
     var label = br + ' ' + (_HU_DP_NAME[dp] || dp);
-    if (!confirm((on ? 'Give ' : 'Remove ') + app + (on ? ' to' : ' from') + ' everyone in ' + label + '?\nNew sign-ups in this group get the same.')) return;
+    if (!await rConfirm((on ? 'Give ' : 'Remove ') + app + (on ? ' to' : ' from') + ' everyone in ' + label + '?\nNew sign-ups in this group get the same.')) return;
     RS.supa.rpc('admin_console_group_app', { p_branch: br, p_department: dp, p_app: app, p_on: !!on }).then(function (r) {
-      if (r.error) { alert('Could not update the group: ' + r.error.message); return; }
+      if (r.error) { rToast('Could not update the group: ' + r.error.message, 'error'); return; }
       var list = document.getElementById('r-husers-list'); if (list) _renderHospitalUsers(list);
     });
   };
@@ -14684,10 +14751,10 @@
 
   // Permanently removes an ID that is no longer in use. Gated server-side by
   // rpc_delete_hospital_user (super admin only; mustaqim / SUPER_ADMIN protected).
-  window.rDeleteHospitalUser = function (username) {
+  window.rDeleteHospitalUser = async function (username) {
     if (RS.userRole !== 'superadmin') return;
     if (!RS.supa) { rToast('Supabase not available', 'error'); return; }
-    if (!window.confirm('Remove ID "' + username + '" permanently?\n\nThis user will no longer be able to log in. This cannot be undone.')) return;
+    if (!await rConfirm('Remove ID "' + username + '" permanently?\n\nThis user will no longer be able to log in. This cannot be undone.')) return;
     RS.supa.rpc('rpc_delete_hospital_user', { p_username: username }).then(function (res) {
       if (res.error) throw new Error(res.error.message);
       if (res.data === false) { rToast('Could not remove ' + username, 'error'); return; }
@@ -15353,9 +15420,9 @@
     html += '</div>';
     return html;
   }
-  window.rRevokeStoreStaffDevice = function (deviceId) {
+  window.rRevokeStoreStaffDevice = async function (deviceId) {
     if (!RS.supa) { rToast('Supabase not available', 'error'); return; }
-    if (!window.confirm('Revoke this device? It will need password + a fresh 2FA code to log in again.')) return;
+    if (!await rConfirm('Revoke this device? It will need password + a fresh 2FA code to log in again.')) return;
     RS.supa.rpc('store_totp_revoke_device', { p_device_id: deviceId }).then(function (res) {
       if (res.error) throw new Error(res.error.message);
       rToast('Device revoked', 'info');
@@ -15656,9 +15723,9 @@
   // request (not the soft is_active=false toggle above). store_delete_staff
   // refuses SUPER_ADMIN rows server-side regardless of what this UI does,
   // but that row is never given a delete button in the first place.
-  window.rDeleteStoreStaff = function (userId) {
+  window.rDeleteStoreStaff = async function (userId) {
     if (!RS.supa) { rToast('Supabase not available', 'error'); return; }
-    if (!window.confirm('Delete staff account "' + userId + '" permanently? This removes the row from Supabase and cannot be undone.')) return;
+    if (!await rConfirm('Delete staff account "' + userId + '" permanently? This removes the row from Supabase and cannot be undone.')) return;
     RS.supa.rpc('store_delete_staff', { p_user_id: userId }).then(function (res) {
       if (res.error) throw new Error(res.error.message);
       rToast(userId + ' — deleted', 'info');

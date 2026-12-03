@@ -234,10 +234,10 @@
         .map(function (t) { return '<button class="nn-tab" data-tab="' + t[0] + '">' + I(t[2], 16) + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="nn-b" id="nn-body"></div><div class="nn-ftr"><span id="nn-hint" class="nn-muted"></span><button class="nn-btn" id="nn-cancel">Close</button><button class="nn-btn p" id="nn-save" disabled>Save</button></div></div>';
     document.body.appendChild(o);
-    o.addEventListener('click', function (e) {
+    o.addEventListener('click', async function (e) {
       var t = e.target;
       if (t === o || t.closest('.nn-close') || t.id === 'nn-cancel') {
-        if (draft && data && JSON.stringify(draft) !== JSON.stringify(base()) && !window.confirm('Close without saving?')) return;
+        if (draft && data && JSON.stringify(draft) !== JSON.stringify(base()) && !await rConfirm('Close without saving?')) return;
         o.remove(); return;
       }
       var b;
