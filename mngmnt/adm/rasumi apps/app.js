@@ -3846,7 +3846,21 @@
     });
     // Hash check — skip full rebuild if device list and statuses haven't changed.
     // The tick() function handles the online uptime counter updates each second.
-    var newHash = devs.map(function (d) { return d.id + '|' + d._status + '|' + (d.id === selId ? '1' : '0'); }).join(',');
+    // Signed-up person logged in on the device (03/12/2026). Team IDs / not signed up keep the device name.
+    if (RS.supa && RS.userRole === 'superadmin' && (!RS._lblAt || Date.now() - RS._lblAt > 60000)) {
+      RS._lblAt = Date.now();
+      RS.supa.rpc('admin_device_labels').then(function (r) {
+        if (r && !r.error && r.data && typeof r.data === 'object') { RS._devLabels = r.data; RS._sideHash = null; updateSideNodeList(); }
+      }, function () { });
+    }
+    var _lbl = function (d) {
+      var x = (RS._devLabels || {})[d.id];
+      if (!x || !x.label) return '';
+      var t = String(x.label).trim();
+      if (t === t.toUpperCase() || t === t.toLowerCase()) t = t.toLowerCase().replace(/(^|[\s.@'-])([a-z])/g, function (m, p1, c) { return p1 + c.toUpperCase(); });
+      return t;
+    };
+    var newHash = devs.map(function (d) { return d.id + '|' + d._status + '|' + (d.id === selId ? '1' : '0') + '|' + _lbl(d); }).join(',');
     if (panel.innerHTML && RS._sideHash === newHash) return;
     RS._sideHash = newHash;
 
@@ -3858,7 +3872,8 @@
       return '<div class="r-node-card' + (d.id === selId ? ' active' : '') + '" onclick="rSelectNode(\'' + esc(d.id) + '\')">' +
         '<span class="r-nc-dot ' + d._status + '"></span>' +
         '<div class="r-nc-info">' +
-        '<div class="r-nc-host">' + esc(d.id) + '</div>' +
+        (_lbl(d) ? '<div class="r-nc-host r-nc-person" title="' + esc(_lbl(d)) + ' · ' + esc(d.id) + '">' + esc(_lbl(d)) + '</div>'
+                 : '<div class="r-nc-host">' + esc(d.id) + '</div>') +
         '<div class="r-nc-time"' + onlineAttr + '>' + timeText + '</div>' +
         '</div>' +
         '<span class="r-nc-badge ' + d._status + '">' + d._status.toUpperCase() + '</span>' +

@@ -1696,3 +1696,4 @@
 .top-nav .brand-text h1.r-wordmark img { height: 22px; width: auto; display: block; }
 .top-nav .brand-text h1.r-wordmark b { font: 800 21px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: -.5px; color: #e0218a; margin: 0 0 -2px 7px; text-transform: none; }
 @media (max-width: 760px) { .top-nav .brand-text h1.r-wordmark img { height: 16px; } .top-nav .brand-text h1.r-wordmark b { font-size: 15px; } }
+#rasumi-container .r-nc-host.r-nc-person { font-family: inherit; font-size: 11.5px; font-weight: 600; }
