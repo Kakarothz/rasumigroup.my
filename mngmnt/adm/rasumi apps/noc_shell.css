@@ -190,3 +190,46 @@
 .no-r { color: #ff8a96; } .no-w { color: #f59e0b; }
 .no-path { font-size: 11px; color: var(--rc-text-dim); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .no-path code { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--rc-text); background: rgba(255,255,255,.05); padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+
+/* Icon-only buttons inside cards (03/12/2026): the function shows on hover / keyboard focus */
+.no-ib { position: relative; width: 34px; height: 30px; padding: 0 !important; display: inline-flex !important; align-items: center; justify-content: center; }
+.no-ib .nh-ic { width: 20px !important; height: 20px !important; margin: 0 !important; transition: transform .15s; }
+.no-ib:hover .nh-ic { transform: scale(1.12); }
+.no-ib[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translate(-50%, 4px); white-space: normal; width: max-content; max-width: 230px; line-height: 1.35; text-align: left;
+  background: rgba(8, 12, 19, .97); border: 1px solid rgba(217, 119, 87, .3); color: #e2e8f0; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none;
+  padding: 5px 9px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); opacity: 0; pointer-events: none; transition: opacity .12s, transform .12s; z-index: 50; }
+.no-ib[data-tip]:hover::after, .no-ib[data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+html[data-theme="light"] .no-ib[data-tip]::after { background: #fff; color: #1e1035; border-color: rgba(120, 40, 200, .2); }
+.no-acts > .no-ib:first-child[data-tip]::after { left: 0; transform: translate(0, 4px); }
+.no-acts > .no-ib:first-child[data-tip]:hover::after, .no-acts > .no-ib:first-child[data-tip]:focus-visible::after { transform: none; }
+
+/* ===== Content cards, style B (owner 03/12/2026): soft tile, status = ring around the icon, states as chips.
+   Applies to .nh-card only (System Health, Store Portal, Daily Sales). Overview cards are not touched. ===== */
+.nh-card { --st: #8996ab; border: 1px solid rgba(255,255,255,.07) !important; border-left: 1px solid rgba(255,255,255,.07) !important; border-radius: 14px !important;
+  background: rgba(15,12,22,.88) !important; padding: 12px 13px !important; transition: border-color .15s, background .15s; }
+.nh-card:hover { border-color: rgba(255,255,255,.13) !important; }
+.nh-card.nh-ok { --st: #34d399; } .nh-card.nh-warn { --st: #f5b44a; } .nh-card.nh-bad { --st: #ff5c6c; background: rgba(40,12,20,.75) !important; } .nh-card.nh-idle { --st: #8996ab; }
+.nh-card .nh-card-h { gap: 10px; }
+.nh-card .nh-card-h > .nh-ic:first-child { width: 34px !important; height: 34px !important; flex: 0 0 34px; box-sizing: border-box; padding: 6px; margin: 0 !important;
+  border-radius: 50%; border: 2px solid var(--st); background: rgba(255,255,255,.03); object-fit: contain; }
+.nh-card .nh-card-l { font-size: 13px; font-weight: 600; color: #f3eeff; }
+.nh-card .nh-dot { border: none; background: none; padding: 0; color: var(--st) !important; font-size: 10px; letter-spacing: .1em; }
+.nh-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 8px; }
+.nh-chip { padding: 2px 9px; border-radius: 20px; font-size: 10.5px; line-height: 1.6; background: rgba(255,255,255,.06); color: #b9b0cc; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nh-chip.on { background: rgba(52,211,153,.12); color: #4ade80; }
+.nh-card .nh-card-d { margin: 9px 0 7px; }
+.nh-card .nh-card-f { color: #6f6785; }
+html[data-theme="light"] .nh-card { background: #fff !important; border-color: rgba(120,40,200,.14) !important; }
+html[data-theme="light"] .nh-card .nh-card-l { color: #1e1035; }
+html[data-theme="light"] .nh-chip { background: rgba(120,40,200,.07); color: #4b3a66; } html[data-theme="light"] .nh-chip.on { background: rgba(16,150,90,.1); color: #0f7a4d; }
+
+/* icon-only buttons: no box, no border (owner 03/12/2026) */
+.no-ib, .r-btn-sm.no-ib { background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; width: 30px; height: 28px; cursor: pointer; }
+.no-ib:hover .nh-ic { transform: scale(1.18); filter: drop-shadow(0 0 6px rgba(217,119,87,.45)); }
+.no-ib:active .nh-ic { transform: scale(.95); }
+.no-ib:disabled { opacity: .45; cursor: default; }
+/* bell menu buttons: tooltip below (the menu sits at the top of the page) */
+.no-ib-dd { width: 26px; height: 24px; }
+.no-ib-dd .nh-ic { width: 18px !important; height: 18px !important; }
+.no-ib-dd[data-tip]::after { bottom: auto; top: calc(100% + 6px); left: auto; right: 0; transform: translate(0, -4px); }
+.no-ib-dd[data-tip]:hover::after, .no-ib-dd[data-tip]:focus-visible::after { transform: none; }

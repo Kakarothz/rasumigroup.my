@@ -10,6 +10,16 @@
   var ST = { ok: ['OK', 'nh-ok'], warn: ['Check', 'nh-warn'], bad: ['Failing', 'nh-bad'], idle: ['Stopped', 'nh-idle'] };
 
   function esc(v) { return window.rEsc ? window.rEsc(v) : String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  // Card style B (03/12/2026): a detail like "a: on | b: standby" or "running · user · PC" shows as chips; "on / ok / running" chips are green.
+  function chips(t) {
+    t = String(t || '').trim();
+    var parts = t.split(/\s+\|\s+|\s+·\s+/).filter(Boolean);
+    if (parts.length < 2) return '<div class="nh-card-d">' + esc(t) + '</div>';
+    return '<div class="nh-chips">' + parts.map(function (p) {
+      var on = /(:\s*(on|ok|yes|running|connected)\b)|^(on|ok|running|connected|active)$/i.test(p.trim());
+      return '<span class="nh-chip' + (on ? ' on' : '') + '">' + esc(p.trim()) + '</span>';
+    }).join('') + '</div>';
+  }
   function ico(n) { return '<img class="nh-ic" src="assets/icons/' + n + '.webp" alt="" draggable="false" onerror="this.style.visibility=\'hidden\'">'; }
   function ago(t) {
     if (!t) return '—';
@@ -46,8 +56,8 @@
             (why ? '<div class="nh-al-why">' + esc(why) + '</div>' : '') +
             (a.action ? '<div class="nh-al-a">Fix: ' + esc(a.action) + '</div>' : '') + '</div>' +
             '<div class="nh-al-r"><span class="nh-al-w">' + ago(a.created_at) + '</span>' +
-            (/^conn:autosync:(FV|RSA)/.test(a.key || '') ? '<button class="r-btn-sm nh-sync" data-b="' + esc(String(a.key).split(':')[2]) + '">' + ico('ui2/refresh') + ' Sync now</button>' : '') +
-            (a.id ? '<button class="r-btn-sm nh-res" data-id="' + esc(a.id) + '" title="Close this alert after you fixed it. If the check still fails it comes back after 4 hours.">' + ico('ui/check') + ' Mark resolved</button>' : '') +
+            (/^conn:autosync:(FV|RSA)/.test(a.key || '') ? '<button class="r-btn-sm nh-sync no-ib" data-b="' + esc(String(a.key).split(':')[2]) + '" data-tip="Sync now: run this branch\'s Bin Card sync" aria-label="Sync now">' + ico('ui2/refresh') + '</button>' : '') +
+            (a.id ? '<button class="r-btn-sm nh-res no-ib" data-id="' + esc(a.id) + '" data-tip="Mark resolved: close this alert after you fixed it (it comes back in 4 hours if the check still fails)" aria-label="Mark resolved">' + ico('ui/check') + '</button>' : '') +
             '</div></div>';
         }).join('') + '</div></div>';
     }
@@ -63,7 +73,7 @@
           var s = ST[c.status] || ST.ok;
           return '<div class="nh-card ' + s[1] + '" data-key="c' + esc(c.key) + '" title="' + esc(c.action || '') + '">' +
             '<div class="nh-card-h">' + ico(c.icon || 'admin/node_health') + '<div class="nh-card-l">' + esc(c.label) + '</div><span class="nh-dot ' + s[1] + '">' + s[0] + '</span></div>' +
-            '<div class="nh-card-d">' + esc(c.detail || '') + '</div>' +
+            chips(c.detail) +
             '<div class="nh-card-f"><span>Last OK: ' + ago(c.last_ok) + '</span>' + (c.status !== 'ok' && c.action ? '<span class="nh-fix">' + esc(c.action) + '</span>' : '') + '</div></div>';
         }).join('') + '</div></div>';
     });
@@ -131,7 +141,7 @@
     var sb = window.rSupa && window.rSupa(); if (!sb) return;
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="r-spin"></span>'; }
     sb.rpc('admin_autosync_request', { p_branch: b }).then(function (r) {
-      if (r.error) { toast('Sync request failed: ' + r.error.message, 'error'); if (btn) { btn.disabled = false; btn.textContent = b; } return; }
+      if (r.error) { toast('Sync request failed: ' + r.error.message, 'error'); if (btn) { btn.disabled = false; btn.innerHTML = ico('ui2/refresh'); } return; }
       var n = (r.data && r.data.queued) || 0;
       toast(n ? 'Sync queued for ' + (b === 'ALL' ? n + ' branch(es)' : b) : 'Already queued', 'success');
       load();
@@ -157,7 +167,7 @@
     var sb = window.rSupa && window.rSupa(); if (!sb) return;
     btn.disabled = true; btn.innerHTML = '<span class="r-spin"></span>';
     sb.rpc('rpc_notif_resolve', { p_ids: [Number(btn.getAttribute('data-id'))] }).then(function (r) {
-      if (r.error || (r.data && r.data.success === false)) { btn.disabled = false; btn.textContent = 'Mark resolved'; toast('Could not resolve: ' + ((r.error && r.error.message) || r.data.reason), 'error'); return; }
+      if (r.error || (r.data && r.data.success === false)) { btn.disabled = false; btn.innerHTML = ico('ui/check'); toast('Could not resolve: ' + ((r.error && r.error.message) || r.data.reason), 'error'); return; }
       toast('Alert closed', 'success'); lastMsg = ''; load();
     });
   }

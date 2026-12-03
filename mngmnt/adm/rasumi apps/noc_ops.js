@@ -66,12 +66,12 @@
         pend.slice(0, 25).map(function (p) { return '<div class="no-li"><b>' + esc(p.type) + ' ' + esc(p.doc) + '</b><span>' + esc(p.supplier || '') + '</span><span>saved ' + hm(p.created) + '</span></div>'; }).join('') + '</details>' : '';
       var mis = (r.mismatch_items || []).length ? '<details class="no-det"' + (st.open['m' + b.branch] ? ' open' : '') + ' data-k="m' + b.branch + '"><summary>' + esc(r.mismatch) + ' item(s) differ from ' + esc(b.source) + ' (flagged, no adjustment)</summary>' +
         (r.mismatch_items || []).slice(0, 25).map(function (m) { return '<div class="no-li"><b>' + esc(m.sku) + '</b><span>app ' + esc(m.app) + '</span><span>' + esc(b.source) + ' ' + esc(m.vims) + '</span></div>'; }).join('') + '</details>' : '';
-      return '<div class="nh-card nh-' + cls + ' no-card"><div class="nh-card-h"><span class="nh-card-l">' + esc(b.branch) + ' <small>' + esc(b.source) + (b.book ? ' · ' + esc(b.book) : '') + '</small></span>' +
+      return '<div class="nh-card nh-' + cls + ' no-card"><div class="nh-card-h">' + ico('apps/store') + '<span class="nh-card-l">' + esc(b.branch) + ' <small>' + esc(b.source) + (b.book ? ' · ' + esc(b.book) : '') + '</small></span>' +
         '<span class="nh-pill nh-' + cls + '">' + esc(tag) + '</span></div>' +
         '<div class="nh-card-d">Last sync ' + ago(r.at) + (r.by ? ' by ' + esc(r.by) : '') + ' · ' + esc(r.status || 'never') + ' · in ' + esc(r.in == null ? '—' : r.in) + ' / out ' + esc(r.out == null ? '—' : r.out) +
         (b.ac_docs_7d != null ? ' · ' + b.ac_docs_7d + ' GRN/transfer docs in 7 days' : '') + (q.status === 'PENDING' || q.status === 'RUNNING' ? ' · <b>sync ' + esc(q.status.toLowerCase()) + '</b>' : '') + '</div>' +
         '<div class="no-sws">' + sws + '</div>' + errs + pendL + mis +
-        '<div class="no-acts"><button class="r-btn-sm no-sync" data-b="' + b.branch + '">' + ico('ui2/refresh') + ' Sync now</button></div></div>';
+        '<div class="no-acts"><button class="r-btn-sm no-sync no-ib" data-b="' + b.branch + '" data-tip="Sync now: post this branch\'s AutoCount / VIMS documents to the Bin Card" aria-label="Sync now">' + ico('ui2/refresh') + '</button></div></div>';
     }).join('') + '</div></div></div>';
     v.innerHTML = h;
     bindCommon(v);
@@ -114,7 +114,7 @@
   }
 
   /* ------------------------------------------------------------------ Daily Sales */
-  var DOT = { sent: ['#2ee59d', 'Sent to PIC'], ok: ['#38bdf8', 'Built, not sent yet'], unsent: ['#f59e0b', 'Built, message failed'], legacy: ['#8996ab', 'Old app (PC)'],
+  var DOT = { sent: ['#2ee59d', 'Sent to PIC'], ok: ['#38bdf8', 'Built, not sent yet'], unsent: ['#f59e0b', 'Built, message failed'], pending: ['#3b3450', 'Waiting for the server (backfill)'],
               no_data: ['#475569', 'No sales'], failed: ['#ff5c6c', 'Failed'], none: ['transparent', 'No report'] };
   function dsrState(b) {
     if (!b.enabled) return 'idle';
@@ -134,33 +134,35 @@
       (n.idle ? '<span class="nh-cnt nh-idle">' + n.idle + ' off</span>' : '') +
       '<span class="nh-time">Server last built ' + ago(srv.last_built) + (srv.host ? ' on ' + esc(srv.host) : '') + ' · WhatsApp template ' + (d.wa_template_approved === 'yes' ? 'approved' : 'not approved (e-mail only)') + '</span>' +
       '<span class="nh-time">Updated ' + ago(d.generated_at) + '</span></div></div>';
-    h += '<div class="nh-sec"><div class="no-legend">' + ['sent', 'ok', 'unsent', 'legacy', 'no_data', 'failed', 'none'].map(function (k) { return '<span><i style="background:' + DOT[k][0] + (k === 'none' ? ';border:1px dashed #64748b' : '') + '"></i>' + DOT[k][1] + '</span>'; }).join('') + '</div>' +
+    h += '<div class="nh-sec"><div class="no-legend">' + ['sent', 'ok', 'unsent', 'pending', 'no_data', 'failed', 'none'].map(function (k) { return '<span><i style="background:' + DOT[k][0] + (k === 'none' ? ';border:1px dashed #64748b' : '') + '"></i>' + DOT[k][1] + '</span>'; }).join('') + '</div>' +
       '<div class="no-grid">' + list.map(function (b) {
         var cls = dsrState(b), t = b.today || null, q = b.request || {};
         var days = (b.days || []).map(function (x) {
-          var k = x.st || ((b.workdays || []).indexOf(x.wd) >= 0 && x.d < d.today ? 'none' : null);
+          var k = x.st || null;
           if (!k) return '<i class="no-day we" title="' + dmy(x.d) + ' (not a working day)"></i>';
-          return '<i class="no-day" style="background:' + DOT[k][0] + (k === 'none' ? ';border:1px dashed #ff5c6c' : '') + '" title="' + dmy(x.d) + ': ' + DOT[k][1] + '"></i>';
+          return '<i class="no-day" style="background:' + DOT[k][0] + (k === 'none' ? ';border:1px dashed #ff5c6c' : k === 'pending' ? ';border:1px dashed #6b6188' : '') + '" title="' + dmy(x.d) + ': ' + DOT[k][1] + '"></i>';
         }).join('');
         var todayTxt = !t ? 'Today: not built yet (report ' + esc(b.send_at) + ')' : t.status === 'failed' ? 'Today: FAILED · ' + esc(t.error || '') :
           t.status === 'no_data' ? 'Today: no sales' : 'Today: ' + rm(t.total) + ' · ' + esc(t.do) + ' DO' + (t.version > 1 ? ' · v' + t.version : '') +
           ' · ' + (t.sent_at ? 'sent ' + hm(t.sent_at) : esc(t.send_result || (t.source === 'legacy_pc' ? 'old app' : 'not sent')));
-        return '<div class="nh-card nh-' + cls + ' no-card"><div class="nh-card-h"><span class="nh-card-l">' + esc(b.branch) + ' <small>' + esc(b.name) + '</small></span>' +
+        return '<div class="nh-card nh-' + cls + ' no-card"><div class="nh-card-h">' + ico('exec/net_sales') + '<span class="nh-card-l">' + esc(b.branch) + ' <small>' + esc(b.name) + '</small></span>' +
           sw(b.enabled, 'data-dsr-on="' + b.branch + '"', 'Build and send this branch\'s report') + '</div>' +
           '<div class="nh-card-d">' + todayTxt + '</div>' +
           '<div class="no-days">' + days + '</div>' +
           '<div class="no-path" title="Private cloud storage (bucket daily-sales), same folder structure as the old app">' + ico('ui2/preview') + ' <code>' + esc(b.folder || '') + '</code></div>' +
           (b.last_file ? '<div class="no-path">Last file: <code>' + esc(String(b.last_file.pdf_path || '').split('/').pop()) + '</code> + Excel · built ' + hm(b.last_file.built_at) + (b.last_file.host ? ' on ' + esc(b.last_file.host) : '') + '</div>'
                        : '<div class="no-path no-w">No server file yet (the server builds the first report after its task runs)</div>') +
-          '<div class="no-meta"><span>' + (b.missing_month ? '<b class="no-r">' + b.missing_month + ' day(s) missing this month</b>' : 'No day missing this month') + '</span>' +
+          '<div class="no-meta"><span>' + (b.missing_month ? '<b class="no-r">' + b.missing_month + ' day(s) missing this month</b>'
+            : b.pending_month ? '<span class="no-w" title="The server builds old days first (backfill from 01/04/2026), then runs daily at the report time">' + b.pending_month + ' day(s) this month waiting for the server' + (b.backfill && b.backfill.to ? ' · built up to ' + dmy(b.backfill.to) : '') + '</span>'
+            : 'No day missing this month') + '</span>' +
           (b.failed_7d ? '<span class="no-r">' + b.failed_7d + ' failed in 7 days</span>' : '') + '</div>' +
           '<div class="no-form"><label>Report time <input type="time" class="r-filter-sel sm" data-dsr-time="' + b.branch + '" value="' + esc(b.send_at) + '"></label>' +
           '<label>PIC <select class="r-filter-sel sm" data-dsr-pic="' + b.branch + '">' + (b.pics || []).map(function (p) { return '<option value="' + esc(p.u) + '"' + (p.u === b.pic ? ' selected' : '') + '>' + esc(p.n) + '</option>'; }).join('') +
           ((b.pics || []).some(function (p) { return p.u === b.pic; }) ? '' : '<option value="' + esc(b.pic || '') + '" selected>' + esc(b.pic_name || b.pic || '—') + '</option>') + '</select></label>' +
           '<span class="no-pic">' + (b.pic_wa ? ico('ui/whatsapp') + ' WhatsApp' : '<span class="no-w">no WhatsApp</span>') + ' · ' + (b.pic_email ? 'e-mail' : '<span class="no-r">no e-mail</span>') + '</span></div>' +
           '<div class="no-acts"><input type="date" class="r-filter-sel sm" data-dsr-date="' + b.branch + '" value="' + esc(d.today) + '" max="' + esc(d.today) + '">' +
-          '<button class="r-btn-sm" data-dsr-act="resend" data-b="' + b.branch + '">' + ico('send') + ' Resend</button>' +
-          '<button class="r-btn-sm" data-dsr-act="rebuild" data-b="' + b.branch + '">' + ico('ui2/refresh') + ' Rebuild</button>' +
+          '<button class="r-btn-sm no-ib" data-dsr-act="resend" data-b="' + b.branch + '" data-tip="Resend: send the chosen day\'s report to the PIC again" aria-label="Resend">' + ico('ui2/resend') + '</button>' +
+          '<button class="r-btn-sm no-ib" data-dsr-act="rebuild" data-b="' + b.branch + '" data-tip="Rebuild: the server builds the chosen day again from VIMS" aria-label="Rebuild">' + ico('ui2/rebuild') + '</button>' +
           (q.status ? '<span class="nh-time">Rebuild ' + dmy(q.date) + ': ' + esc(q.status.toLowerCase()) + (q.result ? ' · ' + esc(String(q.result).slice(0, 60)) : '') + '</span>' : '') + '</div></div>';
       }).join('') + '</div></div></div>';
     v.innerHTML = h;

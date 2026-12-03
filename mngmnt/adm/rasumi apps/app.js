@@ -785,8 +785,8 @@
       '        <div style="padding:8px 12px;border-bottom:1px solid var(--glass-border-hi);display:flex;align-items:center;justify-content:space-between">',
       '          <span style="font-size:10px;color:var(--text-muted);font-weight:600;letter-spacing:0.5px">RECENT ALERTS</span>',
       '          <div style="display:flex;gap:4px">',
-      '            <button onclick="window._rNtReadAll();window._rBellClick()" style="background:none;border:1px solid var(--glass-border);border-radius:4px;padding:2px 8px;font-size:9px;color:var(--text-muted);cursor:pointer"><i class="fa-solid fa-check-double"></i> Read All</button>',
-      '            <button onclick="window._rClearSysAlerts()" style="background:none;border:1px solid var(--glass-border);border-radius:4px;padding:2px 8px;font-size:9px;color:var(--rc-red,#ef4444);cursor:pointer"><i class="fa-solid fa-trash"></i> Clear All</button>',
+      '            <button class="no-ib no-ib-dd" onclick="event.stopPropagation();window._rAlReadAll()" data-tip="Mark all as read" aria-label="Mark all as read"><img class="nh-ic" src="assets/icons/ui2/read_all.webp" alt="" draggable="false"></button>',
+      '            <button class="no-ib no-ib-dd" onclick="event.stopPropagation();window._rClearSysAlerts()" data-tip="Clear this list (errors stay open in Alerts)" aria-label="Clear this list"><img class="nh-ic" src="assets/icons/ui2/revoke.webp" alt="" draggable="false"></button>',
       '          </div>',
       '        </div>',
       '        <div id="notif-dropdown-list" style="min-height:155px;max-height:min(420px,60vh);overflow-y:auto;font-size:11px;">No new alerts</div>',
@@ -2653,9 +2653,29 @@
     });
   };
 
+  // Read All / Clear All for the per-category counts (03/12/2026). The counts are open errors in the database, so the
+  // menu keeps a per-browser baseline: "read" stops them counting in the bell, "cleared" hides them from this list.
+  // Only NEW errors above the baseline show again. Nothing is resolved in the database here.
+  function _alBase(k) { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } }
+  function _alSave(k, o) { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { } }
+  function _alNow() { return { vibes: RS.unresolvedVibes || 0, renamer: RS.unresolvedRenamer || 0, vims: RS.unresolvedVims || 0, app: RS.unresolvedAppErrors || 0 }; }
+  function _alAdj(k) {   // a baseline never stays above the real count (errors fixed -> new ones count again)
+    var b = _alBase(k), n = _alNow(), ch = false;
+    Object.keys(b).forEach(function (x) { if ((b[x] || 0) > (n[x] || 0)) { b[x] = n[x] || 0; ch = true; } });
+    if (ch) _alSave(k, b); return b;
+  }
+  window._rAlReadAll = function () {
+    _alSave('rs_alert_read', _alNow());
+    _sysAlertUnread = 0;
+    if (RS.supa && _nt.unread) RS.supa.rpc('rpc_notif_mark_read', { p_ids: null }).then(function () { _ntLoad(); });
+    updateAlertBadge();
+    rToast('All alerts marked as read', 'success', 1800);
+  };
+
   function _updateNotifDropdown() {
     var list = document.getElementById('notif-dropdown-list');
     if (!list) return;
+    var _clr = _alAdj('rs_alert_cleared'), _rd = _alAdj('rs_alert_read');
     // Per-category unresolved counts — the SAME numbers updateAlertBadge()
     // sums into the bell's total badge. Previously this dropdown only ever
     // rendered _sysAlerts, so the badge could show a nonzero total (e.g. 12
@@ -2663,17 +2683,17 @@
     // them here reuses the counts _pollBadgeCounts() already fetched — no
     // extra query needed.
     var cats = [
-      { n: RS.unresolvedVibes, label: 'VIBES Agent', route: 'r-vibes', icon: 'fa-file-arrow-up' },
-      { n: RS.unresolvedRenamer, label: 'Renamer', route: 'r-renamer', icon: 'fa-file-signature' },
-      { n: RS.unresolvedVims, label: 'VIMS Agent', route: 'r-vims', icon: 'fa-magnifying-glass-chart' },
-      { n: RS.unresolvedAppErrors, label: 'App Errors', route: 'r-alerts', icon: 'fa-triangle-exclamation' }
-    ].filter(function (c) { return c.n > 0; });
+      { k: 'vibes', n: RS.unresolvedVibes, label: 'VIBES Agent', route: 'r-vibes', icon: 'fa-file-arrow-up' },
+      { k: 'renamer', n: RS.unresolvedRenamer, label: 'Renamer', route: 'r-renamer', icon: 'fa-file-signature' },
+      { k: 'vims', n: RS.unresolvedVims, label: 'VIMS Agent', route: 'r-vims', icon: 'fa-magnifying-glass-chart' },
+      { k: 'app', n: RS.unresolvedAppErrors, label: 'App Errors', route: 'r-alerts', icon: 'fa-triangle-exclamation' }
+    ].filter(function (c) { return c.n > (_clr[c.k] || 0); });
     var summaryHtml = cats.map(function (c) {
       return '<div class="dropdown-item" onclick="rNav(\'' + c.route + '\');document.getElementById(\'notif-dropdown\').classList.add(\'hidden\')" ' +
         'style="display:flex;align-items:center;gap:7px;padding:5px 12px;cursor:pointer">' +
         '<i class="fa-solid ' + c.icon + '" style="color:var(--rc-warn,#f59e0b);flex-shrink:0;font-size:11px"></i>' +
         '<span style="flex:1;font-size:10px;color:var(--rc-text,#e2e8f0)">' + esc(c.label) + '</span>' +
-        '<span style="font-size:10px;font-weight:700;color:var(--rc-warn,#f59e0b)">' + (c.n > 50 ? '50+' : c.n) + '</span>' +
+        '<span style="font-size:10px;font-weight:700;color:' + (c.n > (_rd[c.k] || 0) ? 'var(--rc-warn,#f59e0b)' : 'var(--text-muted)') + '" title="' + (c.n > (_rd[c.k] || 0) ? 'New since you last read' : 'Read') + '">' + (c.n > 50 ? '50+' : c.n) + '</span>' +
         '</div>';
     }).join('');
 
@@ -2709,7 +2729,8 @@
   }
 
   function updateAlertBadge() {
-    var tot = RS.unresolvedVibes + RS.unresolvedRenamer + RS.unresolvedVims + RS.unresolvedAppErrors + _sysAlertUnread + (_nt.unread || 0);
+    var _rd = _alAdj('rs_alert_read'), _n = _alNow();
+    var tot = Object.keys(_n).reduce(function (t, k) { return t + Math.max(0, _n[k] - (_rd[k] || 0)); }, 0) + _sysAlertUnread + (_nt.unread || 0);
     var na = $r('r-nb-alerts');
     if (na) { na.textContent = tot > 99 ? '99+' : (tot || ''); na.classList.toggle('hidden', !tot); na.style.display = tot ? '' : 'none'; }
     // Keep the dropdown's per-category summary in sync with the badge total
@@ -2728,11 +2749,13 @@
   };
   window._rClearSysAlerts = function () {
     if (_nt.items.length) window._rNtResolveAll();
+    _alSave('rs_alert_cleared', _alNow()); _alSave('rs_alert_read', _alNow());
     _sysAlerts = [];
     _sysAlertUnread = 0;
     updateAlertBadge();
     _updateNotifDropdown();
     renderAlerts();
+    rToast('List cleared. Open errors are still in Alerts.', 'success', 2200);
   };
 
   // ── Client-side sort helper ───────────────────────────────
