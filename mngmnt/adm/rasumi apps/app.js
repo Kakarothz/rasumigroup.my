@@ -301,6 +301,22 @@
     if (!id) return '—';
     return _BRANCH_MAP[(id || '').toLowerCase()] || id;
   }
+  // Branch of a device (03/12/2026): machine_status.branch_id is the login ID, so look up that user's branch
+  // (FVKL / FVT / FVL / FVG / RSA, HQ when none). Team IDs keep their mapping; the owner shows HQ.
+  function _devBranch(id) {
+    var k = String(id || '').trim().toLowerCase();
+    if (!k) return '—';
+    if (k === 'mustaqim' || k === 'super admin') return 'EVERYWHERE';   // Super Admin covers every branch
+    var m = RS._userBranch || {};
+    if (m[k]) return m[k];
+    var t = _BRANCH_MAP[k];
+    return t && t !== 'ADMIN' ? t : (t || id);
+  }
+  function _loadUserBranches() {
+    if (!RS.supa || RS.userRole !== 'superadmin' || (RS._ubAt && Date.now() - RS._ubAt < 300000)) return;
+    RS._ubAt = Date.now();
+    RS.supa.rpc('admin_user_branches').then(function (r) { if (r && !r.error && r.data) { RS._userBranch = r.data; RS._sideHash = null; } }, function () { });
+  }
 
   // Format elapsed ms as counting-up uptime: 0s → 59s → 1m 0s → 59m 59s → 1h 0m 0s …
   function fmtUptime(ms) {
@@ -3568,7 +3584,7 @@
       ['NETWORK', netVal],
       ['IP ADDRESS', esc(d.ip_address || '—')],
       ['PUBLIC IP', esc(d.public_ip || '—')],
-      ['BRANCH', esc(_branchName(d.branch_id || (RS._devBranchMap && RS._devBranchMap[(d.hostname || '').toLowerCase()]) || null))],
+      ['BRANCH', esc(_devBranch(d.branch_id || (RS._devBranchMap && RS._devBranchMap[(d.hostname || '').toLowerCase()]) || null))],
     ];
     var rowsHTML = rows.map(function (r) {
       return '<div class="r-tele-row r-tele-row-sm"><span class="r-tele-key">' + r[0] + '</span><span class="r-tele-val">' + r[1] + '</span></div>';
@@ -3787,7 +3803,7 @@
       '<div class="r-tele-row r-tele-row-sm"><span class="r-tele-key">OCR</span><span class="r-tele-val">' + _ocrCell(d) + '</span></div>' +
       '<div class="r-tele-row r-tele-row-sm"><span class="r-tele-key">IP Address</span><span class="r-tele-val">' + esc(d.ip_address || '—') + '</span></div>' +
       '<div class="r-tele-row r-tele-row-sm"><span class="r-tele-key">Public IP</span><span class="r-tele-val">' + esc(d.public_ip || '—') + '</span></div>' +
-      '<div class="r-tele-row r-tele-row-sm"><span class="r-tele-key">Branch</span><span class="r-tele-val">' + esc(_branchName(d.branch_id || (RS._devBranchMap && RS._devBranchMap[(d.hostname || '').toLowerCase()]) || null)) + '</span></div>';
+      '<div class="r-tele-row r-tele-row-sm"><span class="r-tele-key">Branch</span><span class="r-tele-val">' + esc(_devBranch(d.branch_id || (RS._devBranchMap && RS._devBranchMap[(d.hostname || '').toLowerCase()]) || null)) + '</span></div>';
   }
 
   function _pushRecentLog(e) {
@@ -3870,6 +3886,7 @@
     // Hash check — skip full rebuild if device list and statuses haven't changed.
     // The tick() function handles the online uptime counter updates each second.
     // Signed-up person logged in on the device (03/12/2026). Team IDs / not signed up keep the device name.
+    _loadUserBranches();
     if (RS.supa && RS.userRole === 'superadmin' && (!RS._lblAt || Date.now() - RS._lblAt > 60000)) {
       RS._lblAt = Date.now();
       RS.supa.rpc('admin_device_labels').then(function (r) {
@@ -3880,8 +3897,9 @@
     var _lbl = function (d) {
       var x = (RS._devLabels || {})[d.id];
       if (!x || !x.username) return '';
+      if (x.short) return String(x.short).trim().toUpperCase();   // optional short name set for the user
       var u = String(x.username).trim().toLowerCase();
-      return u === 'mustaqim' ? 'Super Admin' : u;   // owner ID stays concealed, same as the Device Fleet ID column
+      return u === 'mustaqim' ? 'SUPER ADMIN' : u.toUpperCase();   // owner ID stays concealed; capitals like the PC names
     };
     var _lblName = function (d) { var x = (RS._devLabels || {})[d.id]; return x && x.label ? String(x.label).trim() : ''; };
     var newHash = devs.map(function (d) { return d.id + '|' + d._status + '|' + (d.id === selId ? '1' : '0') + '|' + _lbl(d); }).join(',');
@@ -5634,7 +5652,7 @@
       var branchDisp = _branchName(branchId);
       var isOwner = branchDisp === 'SUPER ADMIN';  // covers 'mustaqim' OR 'super admin' in logs
       var du = _devU(d), shared = du && du.n_users > 1;
-      var brCell = du && du.branch ? du.branch : branchDisp;
+      var brCell = isOwner ? 'EVERYWHERE' : (du && du.branch ? du.branch : _devBranch(branchId));
       var safeHost = esc(d.id);
 
       // ID column — mustaqim masked for non-superadmins; permanently concealed
