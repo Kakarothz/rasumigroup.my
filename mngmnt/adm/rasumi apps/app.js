@@ -5548,7 +5548,57 @@
       RS._devUsers = r.data;
       if (RS.route === 'r-devices') rFilterDevices(($r('r-dev-filter') || {}).value || '');
     }, function () { });
+    _devLoadBranches();
   }
+  // ── PC branch tags (04/12/2026): each PC is tagged to one branch once (device_branch); a user who signs up on it
+  //    gets that branch prefilled in App Users. Suggestion = the one branch of every known user of the PC (90 days). ──
+  var _DEV_BRS = ['FVKL', 'FVT', 'FVL', 'FVG', 'RSA', 'HQ', 'TNB', 'MOBILE'];
+  function _devLoadBranches() {
+    RS.supa.rpc('admin_device_branches', { p_days: 90 }).then(function (r) {
+      if (!r || r.error || !r.data || typeof r.data !== 'object') return;
+      RS._devBr = r.data;
+      if (RS.route === 'r-devices') rFilterDevices(($r('r-dev-filter') || {}).value || '');
+    }, function () { });
+  }
+  function _devBrOf(d) { return (RS._devBr || {})[String((d && d.id) || '').trim().toLowerCase()] || null; }
+  function _devBrLabel(b) { return b === 'MOBILE' ? 'HQ / Mobile' : b; }
+  function _devBrCell(d, safeHost) {
+    var t = _devBrOf(d), cur = t && t.branch, sug = t && !cur ? t.suggest : null;
+    var opts = '<option value="">— tag —</option>' + _DEV_BRS.map(function (b) { return '<option value="' + b + '"' + ((cur || sug) === b ? ' selected' : '') + '>' + _devBrLabel(b) + '</option>'; }).join('');
+    var sel = '<select class="r-filter-sel" style="height:24px;padding:0 4px;font-size:11px;min-width:84px;' + (sug ? 'border-color:#f59e0b;color:#fbbf24' : cur ? 'border-color:rgba(52,211,153,.5);color:#d1fae5' : '') + '" onclick="event.stopPropagation()" onchange="rDevBrSet([\'' + safeHost + '\'], this.value)" title="' +
+      esc(cur ? 'Tagged ' + _devBrLabel(cur) + (t.set_at ? ' · ' + fmtTs(t.set_at) : '') : sug ? 'Suggested from its users (' + (t.n_known || 0) + ' with a branch)' : (t && (t.branches || []).length > 1 ? 'Users from ' + t.branches.join(', ') + ': pick the branch' : 'Not tagged')) + '">' + opts + '</select>';
+    if (sug) sel += ' <button class="r-btn-sm" style="padding:1px 6px;font-size:10px;border-color:#f59e0b;color:#fbbf24" title="Confirm ' + esc(sug) + '" onclick="event.stopPropagation();rDevBrSet([\'' + safeHost + '\'], \'' + sug + '\')">&#10003;</button>';
+    return sel;
+  }
+  function _devBrBar() {
+    if (RS.userRole !== 'superadmin' || !RS._devBr) return '';
+    var all = Object.values(RS.devices), un = all.filter(function (d) { var t = _devBrOf(d); return !(t && t.branch); });
+    var sg = un.filter(function (d) { var t = _devBrOf(d); return t && t.suggest; });
+    if (!un.length) return '';
+    return '<div id="r-dev-brbar" style="display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:9px 14px;border-radius:10px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);font-size:12px;color:#fde4a8">' +
+      '<i class="fa-solid fa-location-dot"></i><span><b style="color:#fff">' + un.length + ' PC' + (un.length > 1 ? 's' : '') + ' not tagged to a branch.</b> A user who signs up on a tagged PC gets its branch in App Users. Amber = suggested from the PC\'s users (90 days).</span>' +
+      (sg.length ? '<button class="r-btn-sm" style="margin-left:auto;border-color:#f59e0b;color:#fbbf24" onclick="rDevBrConfirmAll()">Confirm all suggestions (' + sg.length + ')</button>' : '') + '</div>';
+  }
+  window.rDevBrSet = function (hosts, br) {
+    if (RS.userRole !== 'superadmin' || !RS.supa) return;
+    RS.supa.rpc('admin_device_branch_set', { p_hosts: hosts, p_branch: br || null }).then(function (r) {
+      if (r.error) throw new Error(r.error.message);
+      rToast(br ? hosts.length + ' PC' + (hosts.length > 1 ? 's' : '') + ' tagged ' + _devBrLabel(br) : 'Tag removed', 'success');
+      _devLoadBranches();
+    }).catch(function (e) { rToast('Error: ' + (e.message || String(e)), 'error'); });
+  };
+  window.rDevBrConfirmAll = async function () {
+    var by = {};
+    Object.values(RS.devices).forEach(function (d) { var t = _devBrOf(d); if (t && !t.branch && t.suggest) (by[t.suggest] = by[t.suggest] || []).push(String(d.id).toLowerCase()); });
+    var keys = Object.keys(by), n = keys.reduce(function (s, k) { return s + by[k].length; }, 0);
+    if (!n) return;
+    if (!await rConfirm('Tag ' + n + ' PC(s) with their suggested branch?\n\n' + keys.map(function (k) { return _devBrLabel(k) + ': ' + by[k].length; }).join('\n'))) return;
+    Promise.all(keys.map(function (k) { return RS.supa.rpc('admin_device_branch_set', { p_hosts: by[k], p_branch: k }); })).then(function (rs) {
+      var bad = rs.filter(function (r) { return r.error; });
+      if (bad.length) throw new Error(bad[0].error.message);
+      rToast(n + ' PCs tagged', 'success'); _devLoadBranches();
+    }).catch(function (e) { rToast('Error: ' + (e.message || String(e)), 'error'); });
+  };
   function _devViewOk(d) {
     var u = _devU(d), n = u ? u.n_users : 0;
     return RS._devView === 'all' || (RS._devView === 'shared' ? n > 1 : n <= 1);
@@ -5609,13 +5659,14 @@
       '</select>' +
       '</div>' +
       '</div>' +
+      '<div id="r-dev-brbar-wrap">' + _devBrBar() + '</div>' +
       '<div class="r-table-wrap">' +
       '<table class="r-table">' +
       '<thead><tr>' +
       '<th style="width:32px"></th>' +
       _devTh('Hostname', 'hostname', '200px') +
       _devTh('ID', 'id', '110px') +
-      _devTh('Branch', 'branch', '80px') +
+      _devTh('Branch', 'branch', RS.userRole === 'superadmin' ? '140px' : '80px') +
       _devTh('Users (30 days)', 'users', '130px') +
       _devTh('Status', 'status', '90px') +
       _devTh('Current Job', 'job', '130px') +
@@ -5694,7 +5745,7 @@
         '<td><span class="r-status-dot ' + d._status + '"></span></td>' +
         '<td class="r-font-mono">' + (du ? '<i id="devcaret-' + safeHost + '" class="fa-solid fa-chevron-' + (RS._devOpen[d.id] ? 'down' : 'right') + '" style="font-size:9px;color:#64748b;margin-right:6px;cursor:pointer;width:9px" onclick="event.stopPropagation();rDevToggleUsers(\'' + safeHost + '\')"></i>' : '<i style="display:inline-block;width:15px"></i>') + safeHost + '</td>' +
         idCell +
-        '<td style="font-size:11px;color:#94a3b8">' + esc(brCell) + '</td>' +
+        '<td style="font-size:11px;color:#94a3b8;white-space:nowrap">' + (isSuperAdmin && RS._devBr && !isOwner ? _devBrCell(d, safeHost) : esc((_devBrOf(d) && _devBrOf(d).branch) ? _devBrLabel(_devBrOf(d).branch) : brCell)) + '</td>' +
         '<td>' + usersCell + '</td>' +
         '<td><span class="r-badge ' + sc + '">' + d._status.toUpperCase() + '</span></td>' +
         '<td>' + jobCell + '</td>' +
@@ -5737,6 +5788,7 @@
     var tbody = $r('r-dev-tbody');
     if (tbody) tbody.innerHTML = devRows(devs);
     var vw = $r('r-dev-views'); if (vw) vw.outerHTML = _devViewChips();
+    var bw = $r('r-dev-brbar-wrap'); if (bw) bw.innerHTML = _devBrBar();
   };
 
   // ── DEVICE DETAIL ──────────────────────────────────────────
@@ -14339,7 +14391,7 @@
     var lbl = (_INV_STEPS.filter(function (s) { return s[0] === _invFilter; })[0] || ['', 'Not sent'])[1];
     bar.innerHTML = '<i class="fa-solid fa-filter"></i> Invitation: <b>' + esc(lbl) + '</b> <a href="#" onclick="rInvFilter(\'\');return false;"><i class="fa-solid fa-xmark"></i> Clear</a>';
   }
-  var _huStoreProfiles = [], _huUsers = [], _huStoreCaps = {};
+  var _huStoreProfiles = [], _huUsers = [], _huStoreCaps = {}, _huSignup = {}, _huPh = {};
   // ---- App Users grouped by branch -> department, with one-click app access per group (app_group_defaults_v1.sql) ----
   var _HU_BR_ORDER = ['HQ', 'FVKL', 'FVT', 'FVL', 'FVG', 'RSA'];
   var _HU_BR_NAME = { HQ: 'HQ Rasumi', FVKL: 'Farmasi Veteran Kuala Lumpur', FVT: 'Farmasi Veteran Terendak', FVL: 'Farmasi Veteran Lumut',
@@ -14432,6 +14484,9 @@
         _huStoreCaps = {};
         ((cr && cr.data) || []).forEach(function (r) { _huStoreCaps[String(r.id).toLowerCase()] = r.capabilities || {}; });
       }, function () { _huStoreCaps = {}; });
+    }).then(function () {
+      // sign-up PC + its tagged branch (Device Fleet) per user: prefills the Store Portal branch (04/12/2026)
+      return RS.supa.rpc('admin_user_signup_branches').then(function (sr) { _huSignup = (sr && sr.data && typeof sr.data === 'object') ? sr.data : {}; }, function () { _huSignup = {}; });
     }).then(function () {
       // invitation progress (open invites only); missing RPC -> chips fall back to "Invited"
       return RS.supa.rpc('rpc_admin_invite_progress').then(function (ir) {
@@ -14569,18 +14624,24 @@
             var _lp = _huStoreProfiles.filter(function (p) { return String(p.app_username || '').toLowerCase() === String(uname).toLowerCase(); })[0] || {};
             var _lc = _huStoreCaps[String(_lp.id || '').toLowerCase()] || {};
             var _rl = _lp.role || '', _brs = ['ALL', 'HQ', 'FVKL', 'FVT', 'FVL', 'FVG', 'RSA', 'TNB'];
-            row += '<span style="font-size:12px;color:var(--rc-text-dim,#9ca3af)">Role</span><select id="usprole_' + safeId + '" class="rh-in">'
+            row += '<span style="font-size:12px;color:var(--rc-text-dim,#9ca3af)">Role</span><select id="usprole_' + safeId + '" class="rh-in" onchange="rSpRolePick(\'' + q(uname) + '\')">'
               + '<option value="">— choose —</option>'
               + [['PHARMACIST', 'Pharmacist'], ['STOREKEEPER', 'Storekeeper'], ['STORE_ADMIN', 'Store Admin'], ['ADMIN', 'Admin']].map(function (o) {
                   return '<option value="' + o[0] + '"' + (_rl === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+            // branch: the saved profile branch, else the branch of the PC the user signed up on (Device Fleet tag)
+            var _su = _huSignup[String(uname).toLowerCase()] || {}, _brSel = _lp.home_branch_code || (_su.branch && _brs.indexOf(_su.branch) >= 0 ? _su.branch : '');
             row += '<span style="font-size:12px;color:var(--rc-text-dim,#9ca3af)">Branch</span><select id="uspbr_' + safeId + '" class="rh-in">'
               + '<option value="">— choose —</option>'
-              + _brs.map(function (b) { return '<option value="' + b + '"' + ((_lp.home_branch_code || '') === b ? ' selected' : '') + '>' + (b === 'ALL' ? 'All branches (HQ)' : b) + '</option>'; }).join('') + '</select>';
+              + _brs.map(function (b) { return '<option value="' + b + '"' + (_brSel === b ? ' selected' : '') + '>' + (b === 'ALL' ? 'All branches (HQ)' : b) + '</option>'; }).join('') + '</select>';
+            if (!_lp.home_branch_code && _su.host) row += '<span style="font-size:11px;color:' + (_su.branch ? '#34d399' : '#9ca3af') + '">' + (_su.branch ? 'from PC ' + esc(_su.host) : 'signed up on ' + esc(_su.host) + ' (PC not tagged yet: Device Fleet)') + '</span>';
             row += '</div><div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:8px">';
             [['sr_create', 'Special Request', 'Branch pharmacists always can; HQ pharmacists / others only when ticked'],
              ['vims_sync', 'VIMS Sync', ''], ['dispatch_confirm', 'Dispatch Confirmation', ''], ['bincard_edit', 'Bin Card Correction', '']].forEach(function (c) {
               row += '<label class="rh-tag"' + (c[2] ? ' title="' + esc(c[2]) + '"' : '') + '><input type="checkbox" id="uspc_' + c[0] + '_' + safeId + '"' + (_lc[c[0]] ? ' checked' : '') + '><span><i class="fa-solid fa-circle-check"></i> ' + c[1] + '</span></label>';
             });
+            // Pharmacist for PO (04/12/2026): shown while Role = Pharmacist; filled by rSpRolePick (admin_pharmacist_get)
+            row += '</div><div class="rh-ph" id="usph_' + safeId + '" data-u="' + esc(uname) + '" style="display:none"></div><div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:8px">';
+            if (_rl === 'PHARMACIST') setTimeout(function () { rSpRolePick(uname); }, 0);
           }
           row += '<button class="rh-btn primary sm" onclick="rSaveStorePortal(\'' + q(uname) + '\')"><i class="fa-solid fa-floppy-disk"></i> Save</button>';
           row += '</div><div style="font-size:11px;color:var(--rc-text-dim,#9ca3af);margin-top:6px">' + (_indiv
@@ -14773,6 +14834,77 @@
     var car = document.getElementById('uspcar_' + safeId);
     if (car) car.className = 'fa-solid ' + (opening ? 'fa-chevron-up' : 'fa-chevron-down') + ' rh-sp-car rh-car-btn';
   };
+  // ── Pharmacist for PO (04/12/2026): Role = Pharmacist in the Store Portal options shows the PO details + signature
+  //    and stamp (Super Admin only). Save is refused until both images exist (admin_pharmacist_save checks it too).
+  window.rSpRolePick = function (username) {
+    var sid = _sidU(username), box = document.getElementById('usph_' + sid), rl = document.getElementById('usprole_' + sid);
+    if (!box || !rl) return;
+    if (rl.value !== 'PHARMACIST') { box.style.display = 'none'; return; }
+    box.style.display = '';
+    if (_huPh[sid] && _huPh[sid].loaded) { _spPhRender(username); return; }
+    box.innerHTML = '<div style="padding:10px;font-size:12px;color:#9ca3af"><span class="r-spin"></span> Loading pharmacist details…</div>';
+    RS.supa.rpc('admin_pharmacist_get', { p_username: username }).then(function (r) {
+      if (r.error) throw new Error(r.error.message);
+      _huPh[sid] = { loaded: true, d: r.data || {}, sig: null, chop: null };
+      _spPhRender(username);
+    }).catch(function (e) { box.innerHTML = '<div style="padding:10px;font-size:12px;color:#f87171">Could not load: ' + esc(e.message || String(e)) + '</div>'; });
+  };
+  function _spPhImg(sid, kind) {
+    var P = _huPh[sid] || {}, nw = P[kind], old = P.d && P.d[kind];
+    return nw ? nw : (old ? 'data:image/png;base64,' + old : '');
+  }
+  function _spPhRender(username) {
+    var sid = _sidU(username), box = document.getElementById('usph_' + sid), P = _huPh[sid];
+    if (!box || !P) return;
+    var p = (P.d && P.d.pic) || {}, u = (_huUsers || []).filter(function (x) { return String(x.username).toLowerCase() === String(username).toLowerCase(); })[0] || {};
+    var full = p.print_name || String(u.report_name || u.full_name || u.display_name || '').toUpperCase();
+    var shortN = p.short_name || String(u.short_name || '').toUpperCase();
+    var inp = function (id, v, ph) { return '<input id="' + id + sid + '" class="rh-in" style="width:100%;box-sizing:border-box" value="' + esc(v || '') + '" placeholder="' + esc(ph) + '" oninput="this.value=this.value.toUpperCase()">'; };
+    var lab = function (t) { return '<div style="font-size:10.5px;letter-spacing:.05em;color:#9ca3af;font-weight:600;margin-bottom:4px">' + t + '</div>'; };
+    var drop = function (kind, title) {
+      var src = _spPhImg(sid, kind);
+      return '<label style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:104px;border-radius:10px;cursor:pointer;' +
+        (src ? 'background:#fff;border:1px solid rgba(46,229,157,.55)' : 'border:1.5px dashed rgba(248,113,113,.65);background:rgba(248,113,113,.05);color:#fca5a5') + ';font-size:12px;font-weight:600">' +
+        '<input type="file" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="rSpPhFile(\'' + q(username) + '\',\'' + kind + '\',this)">' +
+        (src ? '<img src="' + src + '" alt="" style="max-height:70px;max-width:90%;object-fit:contain"><span style="font-size:10.5px;color:#64748b;font-weight:500">' + title + ' · change</span>'
+             : '<i class="fa-solid fa-upload"></i> Upload ' + title.toLowerCase() + '<span style="font-size:10.5px;color:#9ca3af;font-weight:500">PNG / JPG, transparent background best</span>') + '</label>';
+    };
+    var missing = !_spPhImg(sid, 'sig') || !_spPhImg(sid, 'chop');
+    box.innerHTML = '<div style="margin-top:10px;padding:12px 14px;border:1px solid rgba(16,185,129,.45);border-radius:10px;background:rgba(16,185,129,.06)">' +
+      '<div style="font-size:12px;color:#34d399;font-weight:600;margin-bottom:10px"><i class="fa-solid fa-prescription-bottle-medical"></i> Pharmacist for PO' +
+      (p.id ? ' <span style="font-weight:500;color:#9ca3af">· ' + esc(p.branch) + ' · ' + (p.active ? 'active' : '<span style="color:#fbbf24">inactive (Save activates)</span>') + '</span>' : ' <span style="font-weight:500;color:#9ca3af">· new</span>') + '</div>' +
+      '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:10px">' +
+      '<div>' + lab('FULL NAME (PRINTED ON PO)') + inp('usphn_', full, 'NUR AINA BINTI ROSLAN') + '</div>' +
+      '<div>' + lab('SHORT NAME') + inp('usphs_', shortN, 'NUR AINA') + '</div>' +
+      '<div>' + lab('RPH NO.') + inp('usphr_', p.rph_no, 'FRN 12345') + '</div>' +
+      '<div>' + lab('TITLE') + '<select id="uspht_' + sid + '" class="rh-in" style="width:100%">' + ['Pharmacist', 'Provisionally Registered Pharmacist', 'Pharmacist In Charge', 'Senior Pharmacist'].map(function (t) {
+        return '<option' + ((p.title || 'Pharmacist') === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div></div>' +
+      '<div style="display:grid;grid-template-columns:220px 220px 1fr;gap:12px;margin-top:12px;align-items:stretch">' + drop('sig', 'Signature') + drop('chop', 'Stamp') +
+      (missing ? '<div style="display:flex;flex-direction:column;justify-content:center;gap:4px;padding:10px 14px;border-radius:10px;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.35);font-size:12px;color:#fecaca"><b style="color:#fff">Upload first</b>Upload the signature and the stamp, then Save.</div>'
+               : '<div style="display:flex;flex-direction:column;justify-content:center;gap:4px;padding:10px 14px;border-radius:10px;background:rgba(46,229,157,.06);border:1px solid rgba(46,229,157,.3);font-size:12px;color:#a7f3d0"><b style="color:#fff">Ready</b>Save: the pharmacist record is created / updated, linked to this account and shown in Requested by.</div>') +
+      '</div><div style="font-size:11px;color:#9ca3af;margin-top:8px"><i class="fa-solid fa-lock"></i> Only the Super Admin can upload or change the signature and stamp.</div></div>';
+  }
+  // any image -> PNG (max 900 px wide) so the PO printer gets the format it expects
+  window.rSpPhFile = function (username, kind, input) {
+    var f = input && input.files && input.files[0], sid = _sidU(username);
+    if (!f || !_huPh[sid]) return;
+    if (f.size > 8 * 1024 * 1024) { rToast('Image is larger than 8 MB', 'error'); return; }
+    var rd = new FileReader();
+    rd.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var sc = Math.min(1, 900 / img.width), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        _huPh[sid][kind] = c.toDataURL('image/png');
+        _spPhRender(username);
+      };
+      img.onerror = function () { rToast('The image could not be read', 'error'); };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  };
+
   window.rSaveStorePortal = function (username) {
     if (RS.userRole !== 'superadmin') return;
     if (!RS.supa) { rToast('Supabase not available', 'error'); return; }
@@ -14781,10 +14913,27 @@
     var caps = {};
     ['sr_create', 'vims_sync', 'dispatch_confirm', 'bincard_edit'].forEach(function (k) { var e = document.getElementById('uspc_' + k + '_' + sid); caps[k] = !!(e && e.checked); });
     if (on && g('usprole_') && (!role || !br)) { rToast('Choose the Store Portal role and branch first', 'info'); return; }
+    // Pharmacist: check the PO details + signature + stamp before anything is saved
+    var ph = null;
+    if (on && role === 'PHARMACIST' && g('usph_')) {
+      if (!_huPh[sid] || !_huPh[sid].loaded) { rToast('Pharmacist details are still loading', 'info'); return; }
+      ph = { p_username: username, p_print_name: (g('usphn_') || {}).value || '', p_short_name: (g('usphs_') || {}).value || '',
+             p_rph_no: (g('usphr_') || {}).value || '', p_title: (g('uspht_') || {}).value || '', p_sig_b64: _huPh[sid].sig || null, p_chop_b64: _huPh[sid].chop || null };
+      if (!ph.p_print_name.trim() || !ph.p_short_name.trim()) { rToast('Enter the pharmacist full name and short name', 'info'); return; }
+      if (!_spPhImg(sid, 'sig') || !_spPhImg(sid, 'chop')) { rToast('Upload the signature and the stamp first', 'error'); var bx = g('usph_'); if (bx) bx.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    }
     RS.supa.rpc('rpc_store_portal_setup', { p_username: username, p_store_access: on, p_role: role || null, p_branch: br || null, p_caps: caps }).then(function (res) {
       if (res.error) throw new Error(res.error.message);
       var d = res.data || {};
       var ico = document.getElementById('uspico_' + sid); if (ico) ico.style.display = on ? '' : 'none';
+      if (!ph) return d;
+      return RS.supa.rpc('admin_pharmacist_save', ph).then(function (pr) {
+        if (pr.error) throw new Error('Store Portal saved, but the pharmacist was not: ' + pr.error.message);
+        delete _huPh[sid];
+        d.note = (d.note ? d.note + ' · ' : '') + 'pharmacist ' + pr.data.branch + ' ' + pr.data.short_name + ' active (Requested by)';
+        return d;
+      });
+    }).then(function (d) {
       rToast(username + ' — Store Portal ' + (on ? 'ON' + (d.profile ? ' · ' + d.role + ' · ' + d.branch + ' (profile ' + d.profile + ')' : '') : 'OFF') + (d.note ? ' · ' + d.note : ''), 'success');
       _loadHospitalUsers();
     }).catch(function (e) { rToast('Error: ' + (e.message || String(e)), 'error'); });
