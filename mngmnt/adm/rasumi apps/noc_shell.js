@@ -19,11 +19,15 @@
       tabs: [['r-store', 'Store Portal', 'img:apps/store'], ['r-dsr', 'Daily Sales', 'img:exec/net_sales'], ['r-sr', 'Special Request', 'img:store_nav/special_request']] },
     { id: 'ops', icon: 'fa-scroll', img: 'admin_monitor/logs', label: 'Logs & Alerts', hint: 'Log explorer, alerts, remote commands',
       tabs: [['r-logs', 'Log Explorer', 'img:admin_monitor/logs'], ['r-alerts', 'Alerts', 'img:admin_monitor/errors'], ['r-commands', 'Commands', 'img:admin/commands']] },
+    /* 04/12/2026: everything about security in one place (pages in noc_security.js) */
+    { id: 'security', icon: 'fa-shield-halved', img: 'nav/security', label: 'Security', hint: 'Device access, sign-in activity, audit trail, alerts', superadmin: true,
+      tabs: [['r-sec-devices', 'Device Access', 'img:store_nav/security'], ['r-sec-signins', 'Sign-in Activity', 'img:profile/profile_account_lock'],
+             ['r-sec-audit', 'Audit Trail', 'img:admin_monitor/audit'], ['r-sec-alerts', 'Alert Settings', 'img:2fa/authenticator']] },
     { id: 'release', icon: 'fa-rocket', img: 'ui/update', label: 'Release', hint: 'Versions & rollout',
       tabs: [['r-release', 'Release Mgmt', 'img:ui/update']] }
   ];
   /* nav badges that already exist in the old nav (kept hidden, still updated by app.js) */
-  var BADGES = { 'r-renamer': 'r-nb-renamer', 'r-vibes': 'r-nb-vibes', 'r-vims': 'r-nb-vims', 'r-alerts': 'r-nb-alerts' };
+  var BADGES = { 'r-renamer': 'r-nb-renamer', 'r-vibes': 'r-nb-vibes', 'r-vims': 'r-nb-vims', 'r-alerts': 'r-nb-alerts', 'r-sec-devices': 'r-nb-sec' };
 
   window.NOC_NAV = GROUPS;
   /* image icons: assets/icons/<folder>/<name>.webp (same names as Rasumi Apps). Font icon is only the fallback. */
@@ -130,6 +134,9 @@
       sync(route);
       return r;
     };
+    if (!nav.querySelector('#r-nb-sec')) {               /* pending devices (filled by noc_security.js) */
+      var sb = document.createElement('span'); sb.id = 'r-nb-sec'; sb.className = 'warn'; sb.style.cssText = 'display:none;position:absolute;width:0;height:0;overflow:hidden'; nav.appendChild(sb);
+    }
     var mo = new MutationObserver(refreshBadges);
     Object.keys(BADGES).forEach(function (k) { var b = nav.querySelector('#' + BADGES[k]); if (b) mo.observe(b, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] }); });
     var act = nav.querySelector('.r-hn-item.active');
