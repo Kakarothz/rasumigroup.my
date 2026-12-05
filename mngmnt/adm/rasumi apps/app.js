@@ -14216,41 +14216,42 @@
   var _huWa = {}, _HU_WA_BR = ['FVKL', 'FVT', 'FVL', 'FVG', 'RSA'];
   // What this user's WhatsApp actually receives (Owner 01/12/2026: the card must say it), rebuilt when a switch changes.
   var _huWaCtx = {};
+  // 05/12/2026 (owner): one WhatsApp switch per alert kind (users.wa_kinds). Nothing is on until it is switched on here.
+  var _HU_WA_KINDS = [
+    ['Stock', [['STOCK_SMART', 'Smart stock alert, top 10 items', 'daily 8 am, own branch, info only'],
+               ['STOCK_ALERT', 'Stock alert per branch (purchaser)', 'View list / Proceed all / KIV, creates POs'],
+               ['STOCK_DAILY', 'Daily stock alert, all branches (purchaser)', 'one message a day'],
+               ['STOCK_PO_DONE', 'PO created in AutoCount', 'Send email / Hold']]],
+    ['Stock receiving (GRN)', [['GRN_CHECK', 'Goods delivered, ready to receive', 'reply RECEIVE'],
+               ['GRN_APPROVE', 'GRN waiting for approval', 'Approve / Return'],
+               ['GRN_DONE', 'GRN done', 'who received it'],
+               ['GRN_HELD', 'Delivery on hold / GRN failed', ''],
+               ['GRN_REJECT', 'Items rejected at delivery', '']]],
+    ['Other', [['DSR', 'Daily Sales report (branch PIC)', 'PDF link after the report time'],
+               ['TNB_GRN', 'TNB delivery ready for GRN and DO', 'Proceed / Hold'],
+               ['TENDER', 'e-Tender reminders and company document expiry', '']]]];
+  function _huWaKindsOn(sid) {
+    var out = [];
+    _HU_WA_KINDS.forEach(function (g) { g[1].forEach(function (k) { var c = document.getElementById('uwak_' + sid + '_' + k[0]); if (c && c.checked) out.push(k[0]); }); });
+    return out;
+  }
   function _huWaRecv(sid) {
-    var c = _huWaCtx[sid] || {}, g = function (p) { return document.getElementById(p + sid); };
-    var ph = ((g('uwaph_') || {}).value || '').replace(/\D/g, ''), pur = !!(g('uwap_') || {}).checked, sto = !!(g('uwas_') || {}).checked;
-    var sa = c.role === 'SUPER_ADMIN', pr = c.prof || {}, prole = String(pr.role || '').toUpperCase(), pbr = String(pr.home_branch_code || '').toUpperCase();
+    var g = function (p) { return document.getElementById(p + sid); };
+    var ph = ((g('uwaph_') || {}).value || '').replace(/\D/g, '');
     var brs = _HU_WA_BR.filter(function (b) { var x = document.getElementById('uwab_' + sid + '_' + b); return x && x.checked; });
     var brTxt = brs.length ? brs.join(', ') : 'all branches';
-    var li = function (t, d) { return '<li><b>' + t + '</b>' + (d ? ' <span>' + d + '</span>' : '') + '</li>'; };
-    var out = [];
-    if (pur) {
-      out.push(li('Daily stock alert', 'all branches, one message; reply VIEW LIST'));
-      out.push(li('Stock alert per branch', brTxt + '; View list / Proceed all / KIV'));
-      out.push(li('PO created in AutoCount', 'Send email / Hold'));
-      out.push(li('TNB delivery ready for GRN + DO', 'PROCEED / HOLD'));
-      if (sa || c.dept === 'PURCHASING') out.push(li('Delivery on hold · GRN failed · items rejected', brTxt));
-      out.push(li('PO Mailer bell notifications', 'Delivered, PO ready, stock lists (in the app, no number needed)'));
-    }
-    if (sto) {
-      if (sa) out.push(li('Store GRN (copy of every branch)', brTxt + ': goods delivered (RECEIVE), GRN waiting for approval, GRN done'));
-      else if (pbr && pbr !== 'ALL' && ['STOREKEEPER', 'STORE_ADMIN', 'PHARMACIST'].indexOf(prole) >= 0) {
-        out.push(li('Goods delivered, ready to receive', pbr + '; reply RECEIVE'));
-        if (prole !== 'STOREKEEPER') out.push(li('GRN waiting for approval', pbr + '; Approve / Return'));
-        out.push(li('GRN done', pbr + '; who received it'));
-      }
-    }
-    if (sa) out.push(li('System alerts (P1 / back to normal)', 'set in Settings › Notifications › Recipients'));
-    if (sa || (c.apps || []).indexOf('Tender') >= 0) out.push(li('e-Tender reminders · company document expiry', 'when e-Tender WhatsApp is on (Settings › Notifications)'));
+    var on = _huWaKindsOn(sid), names = [];
+    _HU_WA_KINDS.forEach(function (gr) { gr[1].forEach(function (k) { if (on.indexOf(k[0]) >= 0) names.push(k[1]); }); });
+    var c = _huWaCtx[sid] || {}, pr = c.prof || {}, prole = String(pr.role || '').toUpperCase(), pbr = String(pr.home_branch_code || '').toUpperCase();
     var warn = [];
-    if ((pur || sto) && ph.length < 10) warn.push('No WhatsApp number: only the in-app notifications are sent.');
-    if (sto && !sa && !(pbr && pbr !== 'ALL' && ['STOREKEEPER', 'STORE_ADMIN', 'PHARMACIST'].indexOf(prole) >= 0))
-      warn.push('Store alerts need a Store Portal profile above with a branch and role Storekeeper, Store Admin or Pharmacist.');
-    // compact (02/12/2026): one summary line, the list opens on click; warnings stay visible
+    if (on.length && ph.length < 10) warn.push('No WhatsApp number: nothing is sent on WhatsApp.');
+    if (on.some(function (k) { return /^GRN_(CHECK|APPROVE|DONE)$/.test(k); }) && c.role !== 'SUPER_ADMIN' && !(pbr && pbr !== 'ALL' && ['STOREKEEPER', 'STORE_ADMIN', 'PHARMACIST'].indexOf(prole) >= 0))
+      warn.push('GRN alerts need a Store Portal profile above with a branch and role Storekeeper, Store Admin or Pharmacist.');
+    var st = g('uwastat_'); if (st) { st.textContent = on.length ? on.length + ' on' : 'Off'; st.style.color = on.length ? '#25d366' : ''; }
     var h = '<summary><i class="fa-solid fa-chevron-right rh-warecv-car"></i><span class="rh-warecv-t">Receives on WhatsApp</span>' +
-      '<span class="rh-warecv-n">' + (out.length ? out.length + ' alert' + (out.length > 1 ? 's' : '') : 'nothing - tick Purchaser or Store alerts') + '</span>' +
+      '<span class="rh-warecv-n">' + (names.length ? names.length + ' alert' + (names.length > 1 ? 's' : '') + ' · ' + esc(brTxt) : 'nothing - switch on the alerts above') + '</span>' +
       warn.map(function (x) { return '<span class="rh-warecv-w"><i class="fa-solid fa-triangle-exclamation"></i> ' + x + '</span>'; }).join('') + '</summary>' +
-      (out.length ? '<ul>' + out.join('') + '</ul>' : '');
+      (names.length ? '<ul>' + names.map(function (n) { return '<li><b>' + esc(n) + '</b></li>'; }).join('') + '</ul>' : '');
     var box = g('uwarecv_'); if (box) box.innerHTML = h; else return h;
   }
   window.rHuWaRecv = function (sid) { _huWaRecv(sid); };
@@ -14258,21 +14259,28 @@
     _huWaCtx[sid] = Object.assign({ role: role }, ctx || {});
     var w = _huWa[String(uname).toLowerCase()] || {};
     var br = Array.isArray(w.wa_branches) ? w.wa_branches : [];
-    var sa = (role === 'SUPER_ADMIN');
-    var on = !!(w.wa_purchaser || w.wa_store);
+    var kinds = (w.wa_opt_in && Array.isArray(w.wa_kinds)) ? w.wa_kinds : [];
     var q = function (x) { return String(x).replace(/'/g, "\\'"); };
-    var h = '<div class="rh-sec"><i class="fa-brands fa-whatsapp" style="color:' + (on ? '#25d366' : 'inherit') + '"></i> WhatsApp alerts' +
-      '<span class="rh-sec-n" id="uwastat_' + sid + '" style="' + (on ? 'color:#25d366' : '') + '">' + (on ? [w.wa_purchaser ? 'Purchaser' : '', w.wa_store ? 'Store' : ''].filter(Boolean).join(' + ') + ' on' : 'Off') + '</span></div>';
+    var h = '<div class="rh-sec"><i class="fa-brands fa-whatsapp" style="color:' + (kinds.length ? '#25d366' : 'inherit') + '"></i> WhatsApp alerts' +
+      '<span class="rh-sec-n" id="uwastat_' + sid + '" style="' + (kinds.length ? 'color:#25d366' : '') + '">' + (kinds.length ? kinds.length + ' on' : 'Off') + '</span></div>';
     h += '<div class="rh-tags rh-wa-row">';
     h += '<input id="uwaph_' + sid + '" class="rh-in sm" type="tel" inputmode="numeric" placeholder="60123456789" value="' + esc(w.wa_phone || '') + '" oninput="rHuWaRecv(\'' + sid + '\')" style="width:125px">';
-    h += '<label class="rh-tag" title="Stock alerts, PO created, TNB GRN, PO Mailer notifications"><input type="checkbox" id="uwap_' + sid + '"' + (w.wa_purchaser ? ' checked' : '') + ' onchange="rHuWaRecv(\'' + sid + '\')"><span><i class="fa-solid fa-circle-check"></i> Purchaser alerts</span></label>';
-    h += '<label class="rh-tag" title="' + (sa ? 'Copy of the store GRN alerts of the ticked branches; first answer wins' : 'GRN alerts of the branch in this user\'s Store Portal profile') + '"><input type="checkbox" id="uwas_' + sid + '"' + (w.wa_store ? ' checked' : '') + ' onchange="rHuWaRecv(\'' + sid + '\')"><span><i class="fa-solid fa-circle-check"></i> Store alerts</span></label>';
     h += '<span class="rh-wa-sep"></span><span class="rh-wa-lbl">Branch</span>';
     h += '<label class="rh-tag sm"><input type="checkbox" id="uwab_' + sid + '_ALL"' + (br.length ? '' : ' checked') + ' onchange="rHuWaBr(\'' + sid + '\',\'ALL\')"><span>All</span></label>';
     _HU_WA_BR.forEach(function (b) {
       h += '<label class="rh-tag sm"><input type="checkbox" id="uwab_' + sid + '_' + b + '"' + (br.indexOf(b) !== -1 ? ' checked' : '') + ' onchange="rHuWaBr(\'' + sid + '\',\'' + b + '\')"><span>' + b + '</span></label>';
     });
     h += '<button class="rh-btn primary sm rh-wa-save" id="uwasave_' + sid + '" onclick="rHuWaSave(\'' + q(uname) + '\',\'' + sid + '\')"><i class="fa-solid fa-floppy-disk"></i> Save WhatsApp</button>';
+    h += '</div>';
+    h += '<div class="rh-wak">';
+    _HU_WA_KINDS.forEach(function (gr) {
+      h += '<div class="rh-wak-g"><div class="rh-wak-h">' + esc(gr[0]) + '</div>';
+      gr[1].forEach(function (k) {
+        h += '<label class="rh-wak-i"><span class="rh-wak-t">' + esc(k[1]) + (k[2] ? '<em>' + esc(k[2]) + '</em>' : '') + '</span>' +
+          '<span class="rh-sw"><input type="checkbox" id="uwak_' + sid + '_' + k[0] + '"' + (kinds.indexOf(k[0]) >= 0 ? ' checked' : '') + ' onchange="rHuWaRecv(\'' + sid + '\')"><span class="rh-sw-k"></span></span></label>';
+      });
+      h += '</div>';
+    });
     h += '</div>';
     h += '<details class="rh-warecv" id="uwarecv_' + sid + '"></details>';
     setTimeout(function () { _huWaRecv(sid); }, 0);
@@ -14290,19 +14298,19 @@
     var g = function (p) { return document.getElementById(p + sid); };
     var btn = g('uwasave_');
     var br = _HU_WA_BR.filter(function (x) { var c = document.getElementById('uwab_' + sid + '_' + x); return c && c.checked; });
-    var st = g('uwas_');
+    var kinds = _huWaKindsOn(sid);
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…'; }
-    RS.supa.rpc('admin_wa_user_set', { p_username: uname, p_phone: (g('uwaph_') || {}).value || '',
-      p_purchaser: !!(g('uwap_') && g('uwap_').checked), p_store: !!(st && st.checked), p_branches: br.length ? br : null })
+    RS.supa.rpc('admin_wa_user_set_kinds', { p_username: uname, p_phone: (g('uwaph_') || {}).value || '', p_kinds: kinds, p_branches: br.length ? br : null })
       .then(function (r) {
         if (r.error) throw new Error(r.error.message);
         var d = r.data || {};
         if (!d.ok) throw new Error(d.message || 'Not saved');
-        _huWa[String(uname).toLowerCase()] = { username: uname, wa_phone: d.wa_phone, wa_purchaser: !!d.wa_purchaser, wa_store: !!d.wa_store, wa_branches: d.wa_branches };
-        var on = !!(d.wa_purchaser || d.wa_store), s = g('uwastat_');
-        if (s) { s.textContent = on ? [d.wa_purchaser ? 'Purchaser' : '', d.wa_store ? 'Store' : ''].filter(Boolean).join(' + ') + ' on' : 'Off'; s.style.color = on ? '#25d366' : ''; }
+        _huWa[String(uname).toLowerCase()] = { username: uname, wa_phone: d.wa_phone, wa_purchaser: !!d.wa_purchaser, wa_store: !!d.wa_store,
+          wa_branches: d.wa_branches, wa_kinds: d.wa_kinds || [], wa_opt_in: !!d.wa_opt_in };
         if (g('uwaph_')) g('uwaph_').value = d.wa_phone || '';
-        rToast('WhatsApp saved for ' + uname + (on ? '' : ' (off)'), 'success', 3000);
+        _huWaRecv(sid);
+        var n = (d.wa_opt_in && d.wa_kinds) ? d.wa_kinds.length : 0;
+        rToast('WhatsApp saved for ' + uname + (n ? ' (' + n + ' alert' + (n > 1 ? 's' : '') + ')' : ' (off)'), 'success', 3000);
       })
       .catch(function (e) { rToast('WhatsApp: ' + (e.message || e), 'error', 5000); })
       .then(function () { if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save WhatsApp'; } });
