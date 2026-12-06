@@ -14917,6 +14917,7 @@
     return nw ? nw : (old ? 'data:image/png;base64,' + old : '');
   }
   function _spPhRender(username) {
+    var q = function (x) { return String(x).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); };   // 06/12/2026 fix: q was not defined here (Script error: q is not defined)
     var sid = _sidU(username), box = document.getElementById('usph_' + sid), P = _huPh[sid];
     if (!box || !P) return;
     var p = (P.d && P.d.pic) || {}, u = (_huUsers || []).filter(function (x) { return String(x.username).toLowerCase() === String(username).toLowerCase(); })[0] || {};
