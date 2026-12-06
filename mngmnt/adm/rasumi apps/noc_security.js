@@ -131,7 +131,10 @@
             '<div class="sec-sub" style="margin-left:23px">' + esc(d.version ? 'v' + d.version : '') + (d.os ? ' · ' + esc(String(d.os).slice(0, 24)) : '') + '</div></td>' +
           '<td>' + esc(who(u1)) + (us.length > 1 ? ' <span class="sec-dim">+' + (us.length - 1) + '</span>' : '') +
             '<div class="sec-sub">' + [us.length > 1 ? 'Shared PC · ' + esc(us.slice(1, 4).map(who).join(', ')) : (d.email ? esc(d.email) : ''),
-              d.user_new_30d > 1 ? d.user_devices + ' devices, ' + d.user_new_30d + ' new in 30 days' : ''].filter(Boolean).join(' · ') + '</div></td>' +
+              d.user_new_30d > 1 ? d.user_devices + ' devices, ' + d.user_new_30d + ' new in 30 days' : '',
+              // 06/12/2026: PC owned by one person (only individual account that signed in here); team-ID work counts for that person
+              d.owner && d.owner.status === 'owner' && us.map(function (x) { return String(x).toLowerCase(); }).indexOf(String(d.owner.username).toLowerCase()) !== 0
+                ? '<span style="color:#fcd34d">Owner: ' + esc(who(d.owner.username)) + (d.owner.team_logs ? ' · ' + d.owner.team_logs + ' team-ID jobs' : '') + '</span>' : ''].filter(Boolean).join(' · ') + '</div></td>' +
           '<td class="sec-hide-m">' + esc(d.branch || '—') + '</td>' +
           '<td class="sec-hide-m">' + esc(SRC[d.source] || d.source) + '</td>' +
           '<td style="white-space:nowrap">' + esc(hm(d.first_seen)) + '<div class="sec-sub">last ' + esc(ago(d.last_seen)) + '</div></td>' +
