@@ -3963,10 +3963,7 @@
       var g = _grp[k], d = g[0], h = _card(d);
       var selIn = g.some(function (x) { return x.id === selId; });
       if (selIn && d.id !== selId) h = h.replace('class="r-node-card"', 'class="r-node-card active"');
-      if (g.length > 1) {
-        var on = g.filter(function (x) { return x._status === 'online'; }).length;
-        h = h.replace('<div class="r-nc-time"', '<div class="r-nc-pcs" title="' + esc(g.map(function (x) { return x.id + ' · ' + x._status; }).join('\n')) + '">' + g.length + ' PCs' + (on ? ' · ' + on + ' online' : '') + '</div><div class="r-nc-time"');
-      }
+      // owner 06/12/2026: no "n PCs" line on the row; the PCs are listed in the telemetry HOSTNAME row
       return h;
     };
     panel.innerHTML = _rows.map(_gCard).join('') + (_ret.length
