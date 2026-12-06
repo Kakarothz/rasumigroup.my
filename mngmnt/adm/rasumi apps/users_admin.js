@@ -10,7 +10,7 @@
   var STAGES = [
     ['invited', 'Invited', 'fa-envelope'], ['opened', 'Opened link', 'fa-envelope-open'], ['downloaded', 'Downloaded', 'fa-download'],
     ['signed', 'Signed up', 'fa-user-check'], ['active', 'Active 7 days', 'fa-bolt']];
-  var MY_TABS = ['t', 'tp', 'a'];
+  var MY_TABS = ['t', 'tp', 'a', 's'];
 
   function esc(v) { return window.rEsc ? window.rEsc(v) : String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function sb() { return window.rSupa && window.rSupa(); }
@@ -99,7 +99,7 @@
     var tabs = modal.querySelector('.rh-tabs'), paneI = document.getElementById('r-hu-pane-i');
     if (!tabs || !paneI) return false;
     style();
-    var defs = [['t', 'fa-table-list', 'Table'], ['tp', 'fa-layer-group', 'Department templates'], ['a', 'fa-clock-rotate-left', 'Audit log']];
+    var defs = [['t', 'fa-table-list', 'Table'], ['tp', 'fa-layer-group', 'Department templates'], ['a', 'fa-clock-rotate-left', 'Audit log'], ['s', 'fa-sliders', 'User settings']];   // 's' = noc_usettings.js (06/12/2026)
     defs.forEach(function (d) {
       var b = document.createElement('button'); b.className = 'rh-tab'; b.id = 'r-hu-tab-' + d[0];
       b.innerHTML = '<i class="fa-solid ' + d[1] + '"></i> ' + d[2];
@@ -121,7 +121,7 @@
         if (b) b.classList.toggle('on', k === t); if (p) p.classList.toggle('on', k === t);
       });
       if (mine) { var sr = document.querySelector('#r-husers-modal .rh-search'); if (sr) sr.style.visibility = 'hidden'; }
-      if (t === 't') loadTable(); else if (t === 'tp') loadTemplates(); else if (t === 'a') loadAudit();
+      if (t === 't') loadTable(); else if (t === 'tp') loadTemplates(); else if (t === 'a') loadAudit(); else if (t === 's') { if (window.rUsTabLoad) window.rUsTabLoad(); }
       else if (t === 'u' && S.dirty && window.rOpenAppUsersFromSettings) { S.dirty = false; window.rOpenAppUsersFromSettings(); }
     };
     w._ua = true; window.rHuTab = w; return true;

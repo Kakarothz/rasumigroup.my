@@ -14261,8 +14261,11 @@
     var br = Array.isArray(w.wa_branches) ? w.wa_branches : [];
     var kinds = (w.wa_opt_in && Array.isArray(w.wa_kinds)) ? w.wa_kinds : [];
     var q = function (x) { return String(x).replace(/'/g, "\\'"); };
-    var h = '<div class="rh-sec"><i class="fa-brands fa-whatsapp" style="color:' + (kinds.length ? '#25d366' : 'inherit') + '"></i> WhatsApp alerts' +
-      '<span class="rh-sec-n" id="uwastat_' + sid + '" style="' + (kinds.length ? 'color:#25d366' : '') + '">' + (kinds.length ? kinds.length + ' on' : 'Off') + '</span></div>';
+    // 06/12/2026 owner: collapsed by default, click the row to set up
+    var h = '<details class="rh-wad"><summary class="rh-sec rh-wad-s"><i class="fa-brands fa-whatsapp" style="color:' + (kinds.length ? '#25d366' : 'inherit') + '"></i> WhatsApp alerts' +
+      '<span class="rh-sec-n" id="uwastat_' + sid + '" style="' + (kinds.length ? 'color:#25d366' : '') + '">' + (kinds.length ? kinds.length + ' on' : 'Off') + '</span>' +
+      '<span class="rh-wad-h">' + (w.wa_phone ? esc(w.wa_phone) + ' · ' : 'no number · ') + (br.length ? esc(br.join(', ')) : 'all branches') + ' · click to set up</span>' +
+      '<i class="fa-solid fa-chevron-down rh-wad-c"></i></summary>';
     h += '<div class="rh-tags rh-wa-row">';
     h += '<input id="uwaph_' + sid + '" class="rh-in sm" type="tel" inputmode="numeric" placeholder="60123456789" value="' + esc(w.wa_phone || '') + '" oninput="rHuWaRecv(\'' + sid + '\')" style="width:125px">';
     h += '<span class="rh-wa-sep"></span><span class="rh-wa-lbl">Branch</span>';
@@ -14283,6 +14286,7 @@
     });
     h += '</div>';
     h += '<details class="rh-warecv" id="uwarecv_' + sid + '"></details>';
+    h += '</details>';
     setTimeout(function () { _huWaRecv(sid); }, 0);
     return h;
   }
