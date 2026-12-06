@@ -1656,16 +1656,25 @@
   }
 
 
+  // 06/12/2026 owner: an install with no heartbeat for 60+ days is "retired" (replaced / unused PC): counted apart, listed last
+  function _devRetired(d) {
+    if (d._status === 'online' || d._status === 'stale') return false;
+    var ts = d.last_heartbeat || d.last_seen; if (!ts) return false;
+    var ms = ts.toDate ? ts.toDate().getTime() : ts.seconds ? ts.seconds * 1000 : new Date(ts).getTime();
+    return ms && Date.now() - ms > 60 * 864e5;
+  }
+  window._rDevRetired = _devRetired;
   function updateFleetBadges() {
     var devs = Object.values(RS.devices);
     var on = devs.filter(function (d) { return d._status === 'online'; }).length;
     var st = devs.filter(function (d) { return d._status === 'stale'; }).length;
-    var off = devs.filter(function (d) { return d._status === 'offline'; }).length;
+    var off = devs.filter(function (d) { return d._status === 'offline' && !_devRetired(d); }).length;
+    var ret = devs.filter(_devRetired).length;
     var el;
     // New chip elements in topbar
     el = $r('r-chip-on'); if (el) el.textContent = on + ' ONLINE';
     el = $r('r-chip-st'); if (el) el.textContent = st + ' STALE';
-    el = $r('r-chip-off'); if (el) el.textContent = off + ' OFFLINE';
+    el = $r('r-chip-off'); if (el) { el.textContent = off + ' OFFLINE'; el.title = ret ? ret + ' retired PC(s) not counted (no heartbeat for 60+ days)' : ''; }
     // Update side panel + dashboard telemetry
     updateSideNodeList();
     updateDashTelemetry();
@@ -3858,7 +3867,8 @@
     var devs = Object.values(RS.devices);
     var selId = RS._selectedDevice;
     var cnt = $r('r-np-count');
-    if (cnt) cnt.textContent = devs.length;
+    var _ret = devs.filter(_devRetired);
+    if (cnt) { cnt.textContent = devs.length - _ret.length; cnt.title = (devs.length - _ret.length) + ' active' + (_ret.length ? ' · ' + _ret.length + ' retired (no heartbeat 60+ days)' : ''); }
     if (devs.length === 0) {
       panel.innerHTML = '<div class="r-empty" style="padding:20px 10px;font-size:11px"><i class="fa-solid fa-satellite-dish"></i><br>No devices</div>';
       return;
@@ -3903,11 +3913,11 @@
       return u === 'mustaqim' ? 'SUPER ADMIN' : u.toUpperCase();   // owner ID stays concealed; capitals like the PC names
     };
     var _lblName = function (d) { var x = (RS._devLabels || {})[d.id]; return x && x.label ? String(x.label).trim() : ''; };
-    var newHash = devs.map(function (d) { return d.id + '|' + d._status + '|' + (d.id === selId ? '1' : '0') + '|' + _lbl(d); }).join(',');
+    var newHash = devs.map(function (d) { return d.id + '|' + d._status + '|' + (d.id === selId ? '1' : '0') + '|' + _lbl(d); }).join(',') + '|ret' + (RS._showRetired ? 1 : 0);
     if (panel.innerHTML && RS._sideHash === newHash) return;
     RS._sideHash = newHash;
 
-    panel.innerHTML = devs.map(function (d) {
+    var _card = function (d) {
       var onlineAttr = d._status === 'online' ? ' data-online="' + esc(d.id) + '"' : '';
       var timeText = d._status === 'online'
         ? fmtUptime(Date.now() - (RS._onlineFrom[d.id] || Date.now()))
@@ -3919,10 +3929,17 @@
                  : '<div class="r-nc-host">' + esc(d.id) + '</div>') +
         '<div class="r-nc-time"' + onlineAttr + '>' + timeText + '</div>' +
         '</div>' +
-        '<span class="r-nc-badge ' + d._status + '">' + d._status.toUpperCase() + '</span>' +
+        '<span class="r-nc-badge ' + (_devRetired(d) ? 'offline" style="opacity:.6' : d._status) + '">' + (_devRetired(d) ? 'RETIRED' : d._status.toUpperCase()) + '</span>' +
         '</div>';
-    }).join('');
+    };
+    var _act = devs.filter(function (d) { return !_devRetired(d); });
+    panel.innerHTML = _act.map(_card).join('') + (_ret.length
+      ? '<div class="r-node-retired" onclick="rToggleRetiredNodes()" style="cursor:pointer;padding:9px 12px;margin-top:6px;font-size:10.5px;letter-spacing:1px;color:var(--rc-text-dim,#6b7280);border-top:1px dashed var(--rc-border,#374151)">' +
+        '<i class="fa-solid fa-chevron-' + (RS._showRetired ? 'down' : 'right') + '" style="font-size:9px;margin-right:6px"></i>RETIRED (' + _ret.length + ') · no heartbeat 60+ days</div>' +
+        (RS._showRetired ? '<div style="opacity:.6">' + _ret.map(_card).join('') + '</div>' : '')
+      : '');
   }
+  window.rToggleRetiredNodes = function () { RS._showRetired = !RS._showRetired; RS._sideHash = null; updateSideNodeList(); };
 
   // ── Update telemetry panels in-place (no full re-render) ──
   function updateDashTelemetry() {

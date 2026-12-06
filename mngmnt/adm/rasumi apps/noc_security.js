@@ -28,6 +28,7 @@
     '.sec-mode b{color:#ffb020}.sec-mode .sw{margin-left:auto;display:inline-flex;gap:6px}' +
     '.sec-mode .sw .r-btn-sm.act{background:#f97316!important;border-color:#f97316!important;color:#fff!important}' +
     '.sec-sub{font-size:10.5px;color:#8b93a7}.sec-dim{color:#64748b}' +
+    '.sec-inst-h{margin:18px 0 8px;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#cbd5e1}' +
     '.sec-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:12px;color:#9ca3af}' +
     '.sec-ib{width:14px;height:14px;vertical-align:-3px;margin-right:5px}' +
     '.sec-btn-g{border-color:#16a34a!important;color:#4ade80!important}.sec-btn-r{border-color:#ef4444!important;color:#f87171!important}' +
@@ -73,7 +74,10 @@
     var o = st.ov, h = '<div class="r-panel"><div class="r-panel-hdr"><h3><img src="assets/icons/nav/security.webp" alt="" style="width:26px;height:26px;vertical-align:-7px;margin-right:8px">DEVICE ACCESS</h3>';
     if (!o) { v.innerHTML = h + '</div>' + (st.err ? '<div class="r-empty">Could not load: ' + esc(st.err) + '</div>' : '<div class="r-empty"><span class="r-spin"></span> Loading…</div>') + '</div>'; return; }
     var c = o.counts || {}, devs = o.devices || [], tot = devs.length || 1;
-    h += '<div class="r-filter-bar">' + [['all', 'All', devs.length], ['pending', 'Pending', c.pending], ['approved', 'Approved', c.approved], ['blocked', 'Blocked', c.blocked]].map(function (x) {
+    // 06/12/2026 owner: every installed PC, not only the ones that signed in (machine_status: installed / not signed in / retired > 60 days)
+    var inst = o.installed || [], uns = inst.filter(function (d) { return !d.signed && !d.retired; }), ret = inst.filter(function (d) { return d.retired; });
+    h += '<div class="r-filter-bar">' + [['all', 'All', devs.length + uns.length], ['pending', 'Pending', c.pending], ['approved', 'Approved', c.approved], ['blocked', 'Blocked', c.blocked],
+        ['unsigned', 'Not signed in', uns.length], ['retired', 'Retired', ret.length]].map(function (x) {
       return '<button class="r-btn-sm' + (st.f === x[0] ? ' active' : '') + '" data-secf="' + x[0] + '"' + (x[0] === 'pending' && x[2] ? ' style="border-color:#f59e0b;color:#fbbf24"' : '') + '>' + x[1] + ' (' + (x[2] || 0) + ')</button>';
     }).join('') + '<input class="r-filter-input" id="sec-q" placeholder="Filter device, user or IP…" value="' + esc(st.q) + '"></div></div>';
     h += '<div class="sec-row">' +
@@ -85,10 +89,31 @@
       ? ' strict · sign-up without invitation = on hold until approved · branch PC + invitation = auto approved · known user on new device = alert only'
       : ' alert only · nobody is held; sign-up without invitation = alert + waits for your review · blocked devices are always refused') +
       '<span class="sw"><button class="r-btn-sm' + (o.mode !== 'strict' ? ' act' : '') + '" data-secmode="alert">Alert only</button><button class="r-btn-sm' + (o.mode === 'strict' ? ' act' : '') + '" data-secmode="strict">Strict</button></span></div>';
-    var q = st.q.trim().toLowerCase(), list = devs.filter(FILT[st.f] || FILT.all).filter(function (d) {
+    var q = st.q.trim().toLowerCase(), list = (st.f === 'unsigned' || st.f === 'retired') ? [] : devs.filter(FILT[st.f] || FILT.all).filter(function (d) {
       return !q || [d.host, (d.users || []).join(' '), d.ip, d.geo, d.branch, d.email].join(' ').toLowerCase().indexOf(q) >= 0;
     });
-    if (!list.length) h += '<div class="r-empty">No device in this view.</div>';
+    var qi = function (d) { return !q || [d.host, d.ip, d.geo, d.branch, d.version].join(' ').toLowerCase().indexOf(q) >= 0; };
+    var instTable = function (rows, title, note, isRet) {
+      if (!rows.length) return '';
+      return '<div class="sec-inst-h">' + title + ' <span class="sec-dim">(' + rows.length + ')</span><span class="sec-sub" style="margin-left:10px">' + note + '</span></div>' +
+        '<div class="r-table-wrap"><table class="r-table"><thead><tr><th>DEVICE</th><th class="sec-hide-m">BRANCH</th><th>INSTALLED</th><th>LAST SEEN</th><th class="sec-hide-m">IP / LOCATION</th><th>STATUS</th></tr></thead><tbody>' +
+        rows.map(function (d) {
+          return '<tr' + (isRet ? ' style="opacity:.62"' : '') + '><td class="r-font-mono" style="white-space:nowrap">' + img(/laptop/i.test(d.host) ? 'device_laptop' : 'device_desktop', 18) + esc(String(d.host).toUpperCase()) +
+            '<div class="sec-sub" style="margin-left:23px">' + esc(d.version ? 'v' + d.version : '') + (d.os ? ' · ' + esc(String(d.os).slice(0, 24)) : '') + '</div></td>' +
+            '<td class="sec-hide-m">' + esc(d.branch || '—') + '</td>' +
+            '<td style="white-space:nowrap">' + esc(hm(d.first_seen)) + '</td>' +
+            '<td style="white-space:nowrap">' + (d.online ? '<span class="r-badge r-badge-ok">ONLINE</span>' : esc(ago(d.last_seen))) + '</td>' +
+            '<td class="r-font-mono sec-hide-m">' + esc(d.ip || '—') + '<div class="sec-sub">' + esc(d.geo || '') + '</div></td>' +
+            '<td>' + (isRet ? '<span class="r-badge" style="background:rgba(148,163,184,.12);color:#94a3b8;border-color:rgba(148,163,184,.3)">RETIRED</span><div class="sec-sub">no heartbeat for 60+ days</div>'
+              : '<span class="r-badge" style="background:rgba(56,189,248,.12);color:#7dd3fc;border-color:rgba(56,189,248,.35)">INSTALLED</span><div class="sec-sub">nobody signed in yet</div>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    };
+    var extra = '';
+    if (st.f === 'all' || st.f === 'unsigned') extra += instTable(uns.filter(qi), 'Installed, not signed in', 'Rasumi Apps is installed and running; it appears above with its user after the first sign-in.', false);
+    if (st.f === 'retired') extra += instTable(ret.filter(qi), 'Retired', 'Old installs with no heartbeat for 60 days or more (replaced or unused PCs). Kept for the record.', true);
+    else if (st.f === 'all' && ret.length) extra += '<div class="sec-sub" style="margin-top:10px">' + ret.length + ' retired PC(s) hidden (no heartbeat for 60+ days). <a href="#" data-secf2="retired">Show retired</a></div>';
+    if (!list.length && (st.f === 'unsigned' || st.f === 'retired')) h += extra || '<div class="r-empty">No device in this view.</div>';
+    else if (!list.length) h += '<div class="r-empty">No device in this view.</div>' + extra;
     else {
       h += '<div class="r-table-wrap"><table class="r-table"><thead><tr><th style="width:26px"></th><th>DEVICE</th><th>USER</th><th class="sec-hide-m">BRANCH</th><th class="sec-hide-m">SOURCE</th><th>FIRST SEEN</th><th class="sec-hide-m">IP / LOCATION</th><th>STATUS</th><th style="text-align:right">ACTION</th></tr></thead><tbody>';
       list.forEach(function (d) {
@@ -114,7 +139,7 @@
           '<td>' + badge(d) + (d.decided_by && d.status !== 'approved' || (d.decided_by && d.source !== 'seed') ? '<div class="sec-sub">' + esc(who(d.decided_by)) + ' · ' + esc(hm(d.decided_at)) + '</div>' : '') + '</td>' +
           '<td style="text-align:right;white-space:nowrap">' + act + '</td></tr>';
       });
-      h += '</tbody></table></div>';
+      h += '</tbody></table></div>' + extra;
     }
     var nSel = Object.keys(st.sel).filter(function (k) { return st.sel[k]; }).length;
     h += '<div class="sec-bulk">' + nSel + ' selected ' +
@@ -127,6 +152,7 @@
   }
   function wireDevices(v) {
     v.querySelectorAll('[data-secf]').forEach(function (b) { b.onclick = function () { var f = b.getAttribute('data-secf'); st.f = st.f === f && f !== 'all' ? 'all' : f; renderDevices(); }; });
+    v.querySelectorAll('[data-secf2]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); st.f = b.getAttribute('data-secf2'); renderDevices(); }; });
     v.querySelectorAll('[data-secsel]').forEach(function (b) { b.onchange = function () { st.sel[b.getAttribute('data-secsel')] = b.checked; renderDevices(); }; });
     v.querySelectorAll('[data-secact]').forEach(function (b) {
       b.onclick = function () { var a = b.getAttribute('data-secact'); decide([b.getAttribute('data-h')], a === 'disable' ? 'blocked' : a, a === 'disable'); };
