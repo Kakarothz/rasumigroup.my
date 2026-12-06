@@ -3572,6 +3572,23 @@
     return Math.round(bps) + ' B/s';
   }
 
+  // 06/12/2026 owner: the HOSTNAME row lists every PC of the same person (grouped node); collapsed on one line, click to expand
+  function _hostCell(d) {
+    var me = d.id || d.hostname || '—', rep = (RS._devGroupOf || {})[me], ids = rep ? (RS._devGroups || {})[rep] || [me] : [me];
+    if (ids.length < 2) return '<span class="r-font-mono">' + esc(me) + '</span>';
+    var ord = [me].concat(ids.filter(function (i) { return i !== me; }));
+    var open = !!RS._hostOpen;
+    var item = function (i) {
+      var x = RS.devices[i] || {}, st = x._status || 'offline';
+      return '<span class="r-hg-i' + (i === me ? ' cur' : '') + '"' + (i === me ? '' : ' onclick="event.stopPropagation();rSelectNode(\'' + esc(i) + '\')" title="Show this PC"') + '>' +
+        '<span class="r-nc-dot ' + st + '"></span>' + esc(i) + (open ? '<em>' + (st === 'online' ? 'online' : fmtElapsed(x.last_heartbeat || x.last_seen)) + '</em>' : '') + '</span>';
+    };
+    return '<span class="r-hg' + (open ? ' open' : '') + '" onclick="event.stopPropagation();rHostToggle()" title="' + (open ? 'Click elsewhere to close' : ids.length + ' PCs - click to see all') + '">' +
+      ord.map(item).join(open ? '' : '<span class="r-hg-sep">·</span>') + (open ? '' : '<span class="r-hg-n">' + ids.length + '</span>') + '</span>';
+  }
+  window.rHostToggle = function () { RS._hostOpen = !RS._hostOpen; var tb = $r('r-tele-body'); if (tb) tb.innerHTML = buildTelemetryHTML(RS._selectedDevice ? RS.devices[RS._selectedDevice] : null); };
+  document.addEventListener('click', function (e) { if (RS._hostOpen && !(e.target.closest && e.target.closest('.r-hg'))) window.rHostToggle(); });
+
   function buildTelemetryHTML(d) {
     if (!d) {
       return '<div class="r-tele-empty"><i class="fa-solid fa-satellite-dish"></i>Select a node from the list</div>';
@@ -3581,7 +3598,7 @@
       : '—';
     var rows = [
       ['STATUS', '<span class="r-badge ' + ({ online: 'r-badge-ok', stale: 'r-badge-warn', offline: 'r-badge-err' }[d._status] || 'r-badge-muted') + '">' + d._status.toUpperCase() + '</span>'],
-      ['HOSTNAME', '<span class="r-font-mono">' + esc(d.id || d.hostname || '—') + '</span>'],
+      ['HOSTNAME', _hostCell(d)],
       ['OS', esc(d.os_name || d.os_version || d.sys_info || '—')],
       ['OCR', _ocrCell(d)],
       ['CURRENT JOB', esc(d.current_job || 'IDLE')],
@@ -3933,7 +3950,26 @@
         '</div>';
     };
     var _act = devs.filter(function (d) { return !_devRetired(d); });
-    panel.innerHTML = _act.map(_card).join('') + (_ret.length
+    // 06/12/2026 owner: one row per person - a user with several PCs (same login ID on each) is grouped; the row opens the
+    // best PC (online first, then latest heartbeat; devs is already sorted that way). Team / not signed-up PCs stay one row each.
+    var _grp = {}, _rows = [];
+    RS._devGroups = {}; RS._devGroupOf = {};
+    _act.forEach(function (d) {
+      var x = (RS._devLabels || {})[d.id], key = x && x.username ? 'u:' + String(x.username).toLowerCase() : 'h:' + d.id;
+      if (!_grp[key]) { _grp[key] = [d]; _rows.push(key); } else _grp[key].push(d);
+    });
+    _rows.forEach(function (k) { var g = _grp[k], ids = g.map(function (d) { return d.id; }); RS._devGroups[g[0].id] = ids; ids.forEach(function (i) { RS._devGroupOf[i] = g[0].id; }); });
+    var _gCard = function (k) {
+      var g = _grp[k], d = g[0], h = _card(d);
+      var selIn = g.some(function (x) { return x.id === selId; });
+      if (selIn && d.id !== selId) h = h.replace('class="r-node-card"', 'class="r-node-card active"');
+      if (g.length > 1) {
+        var on = g.filter(function (x) { return x._status === 'online'; }).length;
+        h = h.replace('<div class="r-nc-time"', '<div class="r-nc-pcs" title="' + esc(g.map(function (x) { return x.id + ' · ' + x._status; }).join('\n')) + '">' + g.length + ' PCs' + (on ? ' · ' + on + ' online' : '') + '</div><div class="r-nc-time"');
+      }
+      return h;
+    };
+    panel.innerHTML = _rows.map(_gCard).join('') + (_ret.length
       ? '<div class="r-node-retired" onclick="rToggleRetiredNodes()" style="cursor:pointer;padding:9px 12px;margin-top:6px;font-size:10.5px;letter-spacing:1px;color:var(--rc-text-dim,#6b7280);border-top:1px dashed var(--rc-border,#374151)">' +
         '<i class="fa-solid fa-chevron-' + (RS._showRetired ? 'down' : 'right') + '" style="font-size:9px;margin-right:6px"></i>RETIRED (' + _ret.length + ') · no heartbeat 60+ days</div>' +
         (RS._showRetired ? '<div style="opacity:.6">' + _ret.map(_card).join('') + '</div>' : '')

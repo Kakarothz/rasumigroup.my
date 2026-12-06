@@ -690,3 +690,14 @@ canvas { display: block; }
 
 /* nav menu: picture icons (assets/menu) instead of font icons */
 .dropdown-item .r-menu-ic { width: 24px; height: 24px; object-fit: contain; flex: none; vertical-align: middle; margin-right: 4px; }
+
+/* 06/12/2026: grouped nodes (one person, several PCs) */
+.r-nc-pcs{font-size:10px;color:#D97757;font-weight:600;letter-spacing:.3px;margin-top:1px}
+.r-hg{display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow:hidden;white-space:nowrap;cursor:pointer;font-family:'JetBrains Mono',ui-monospace,monospace;border-radius:6px;padding:1px 4px;margin:-1px -4px}
+.r-hg:hover{background:rgba(217,119,87,.08)}
+.r-hg .r-hg-i{display:inline-flex;align-items:center;gap:5px}.r-hg .r-hg-i .r-nc-dot{width:7px;height:7px;margin:0}
+.r-hg .r-hg-i.cur{font-weight:700;color:#fff}.r-hg .r-hg-i:not(.cur){color:#9ca3af}
+.r-hg-sep{color:#4b5563}.r-hg-n{margin-left:auto;font-size:10px;background:rgba(217,119,87,.16);color:#D97757;border-radius:6px;padding:0 6px;font-family:inherit}
+.r-hg.open{flex-direction:column;align-items:flex-start;white-space:normal;gap:5px;background:rgba(217,119,87,.06);padding:6px 8px;margin:-4px -8px}
+.r-hg.open .r-hg-i:not(.cur):hover{color:#D97757;text-decoration:underline}
+.r-hg .r-hg-i em{font-style:normal;font-size:10px;color:#6b7280;margin-left:6px;font-family:Inter,sans-serif}
