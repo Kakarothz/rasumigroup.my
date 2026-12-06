@@ -8891,6 +8891,16 @@
       var cumulativeMap = _vibesTnoDailyBuckets(data);
       _processAndRenderLogs(d, box, statusFilter, 'global', incompleteMap, cumulativeMap);
       if (truncated) _showTruncNotice(box);
+      // 06/12/2026 owner: settle PARTIAL runs against the JHEV portal (later run / manual upload / submitted), then re-render once
+      var _tns = [], _seen = {};
+      data.forEach(function (l) { var t = l.job_info && l.job_info.tuntutan_no; if (t && !_seen[t]) { _seen[t] = 1; _tns.push(t); } });
+      var _fp = _tns.slice().sort().join(',');
+      if (_tns.length && RS._vibesResolveFor !== _fp) {
+        RS._vibesResolveFor = _fp;
+        RS.supa.rpc('admin_vibes_claim_resolve', { p_tns: _tns.slice(0, 300) }).then(function (r) {
+          if (r && !r.error && r.data) { RS._vibesResolve = Object.assign(RS._vibesResolve || {}, r.data); if ($r('r-vact-results') === box) _render(data, incompleteMap, truncated); }
+        }, function () {});
+      }
       // Constrain to ~10 rows with sticky header + scroll
       var tw = box.querySelector('.r-table-wrap');
       if (tw) {
@@ -10420,6 +10430,35 @@
     // Shared VIBES claim totals for a session — computed once, cached on the
     // session object (g._vTotals), reused by the phantom-drop filter below,
     // the STATUS pre-compute, and the FILES column render so all three agree.
+    // 06/12/2026 owner: rows of the claim this run did NOT upload, from the JHEV portal (admin_vibes_claim_resolve):
+    // MANUAL UPLOAD = has files on the portal but the Agent never uploaded it; NO FILE = still without files.
+    function _vibesExtraRows(tNo, invLogs) {
+      var r = (RS._vibesResolve || {})[tNo]; if (!r) return '';
+      var mine = {}; invLogs.forEach(function (l) { var i = l.job_info && l.job_info.invoice_no; if (i) mine[i] = 1; });
+      var row = function (inv, rm, label, cls, note, at) {
+        return '<tr style="background:rgba(59,130,246,0.04)"><td class="r-font-mono" style="font-size:11px;padding-top:6px">' + (at ? _fmtTime(at) : '—') + '</td><td style="font-size:11px;color:#64748b">—</td>' +
+          '<td class="r-font-mono" style="font-size:11px">' + esc(inv) + '</td><td style="font-size:11px">' + (rm != null ? 'RM ' + parseFloat(rm).toFixed(2) : '—') + '</td>' +
+          '<td><span class="r-badge ' + cls + '">' + label + '</span></td><td style="font-size:11px;color:#64748b">' + esc(note) + '</td><td>—</td><td>—</td><td>—</td></tr>';
+      };
+      var h = (r.manual || []).filter(function (m) { return !mine[m.inv]; }).slice(0, 100).map(function (m) {
+        return row(m.inv, m.rm, 'MANUAL UPLOAD', 'r-badge-info', 'On the JHEV portal, not uploaded by the VIBES Agent', m.at);
+      }).join('');
+      h += (r.missing || []).filter(function (i) { return !mine[i]; }).slice(0, 100).map(function (i) {
+        return row(i, null, r.resolved ? 'NOT UPLOADED' : 'NO FILE', r.resolved ? 'r-badge-muted' : 'r-badge-warn', r.resolved ? 'Claim settled without this row' : 'Still without files on the portal: re-run VIBES or upload by hand', null);
+      }).join('');
+      return h;
+    }
+    function _vibesPortalLine(tNo, invLogs) {
+      var r = (RS._vibesResolve || {})[tNo]; if (!r || !r.total) return '';
+      var other = Math.max(0, (r.agent || 0) - invLogs.filter(function (l) { var s = (l.status || '').toUpperCase(); return s !== 'FAILED' && s !== 'ERROR'; }).length);
+      var man = (r.manual || []).length;
+      return '<div style="font-size:11px;color:#94a3b8;padding:6px 2px 0;display:flex;gap:12px;flex-wrap:wrap">' +
+        '<span><b style="color:' + (r.resolved ? '#4ade80' : '#fbbf24') + '">JHEV portal: ' + r.portal + '/' + r.total + ' rows with files</b></span>' +
+        (other ? '<span>' + other + ' by another VIBES run</span>' : '') + (man ? '<span style="color:#93c5fd">' + man + ' uploaded by hand</span>' : '') +
+        (r.missing_n && !r.resolved ? '<span style="color:#fbbf24">' + r.missing_n + ' still without files</span>' : '') +
+        (r.submitted ? '<span>claim ' + esc(String(r.claim || '').toLowerCase()) + ' · submitted ' + esc(_fmtDate(r.submitted)) + '</span>' : '') +
+        (r.synced ? '<span style="opacity:.7">portal synced ' + esc(_fmtDate(r.synced)) + '</span>' : '') + '</div>';
+    }
     function _vibesSessionTotals(g) {
       if (g._vTotals) return g._vTotals;
       var vTno = {}, vOrder = [];
@@ -10531,6 +10570,17 @@
       // has genuinely stopped (not just between rows).
       else if (isVibesG && vt && vt.docs > 0 && vt.uploaded < vt.docs) g._st = 'PARTIAL';
       else g._st = 'COMPLETED';
+      // 06/12/2026 owner: PARTIAL only while the claim is still not complete. Settled = every row has its files on the JHEV portal
+      // (the rest uploaded by a later run or by hand on the portal), or the claim was submitted. Data: admin_vibes_claim_resolve.
+      g._resolved = null;
+      if (isVibesG && g._st === 'PARTIAL' && RS._vibesResolve) {
+        var _tns = [];
+        g.logs.forEach(function (l) { var t = l.job_info && l.job_info.tuntutan_no; if (t && _tns.indexOf(t) < 0) _tns.push(t); });
+        if (_tns.length && _tns.every(function (t) { return RS._vibesResolve[t] && RS._vibesResolve[t].resolved; })) {
+          g._st = 'COMPLETED';
+          g._resolved = _tns.map(function (t) { return RS._vibesResolve[t]; });
+        }
+      }
     });
 
     // How many separate sessions (runs) touched each VIBES claim+date —
@@ -10664,7 +10714,8 @@
               '<i class="fa-solid fa-id-card" style="margin-right:5px;opacity:0.7"></i>No. Tuntutan: ' + esc(tNo) +
               (_tnoMaxTs ? '<span style="font-size:10px;font-weight:400;color:#64748b;margin-left:10px;letter-spacing:0.02em">' + _fmtDate(_tnoMaxTs) + '</span>' : '') +
               (_tnoRunCount > 1 ? '<span style="font-size:10px;font-weight:400;color:#f59e0b;margin-left:8px;letter-spacing:0.02em">(Processed ' + _tnoRunCount + 'x)</span>' : '') + '</div>' +
-              tableWrap(['Time', 'File', 'DO', 'Amount', 'Status', 'Error / Detail', 'Duration', 'Pages', 'Action'], invRows) +
+              tableWrap(['Time', 'File', 'DO', 'Amount', 'Status', 'Error / Detail', 'Duration', 'Pages', 'Action'], invRows + _vibesExtraRows(tNo, invLogs)) +
+              _vibesPortalLine(tNo, invLogs) +
               '</div>';
           }).join('');
         }
@@ -10940,7 +10991,13 @@
         '<td>' + (isVibes
           ? _fmtSecDur(g.logs.reduce(function (s, l) { return s + (l.duration != null ? parseFloat(l.duration) : 0); }, 0))
           : _fmtDur(g.start, g.end)) + '</td>' +
-        '<td><span class="r-badge ' + ({ COMPLETED: 'r-badge-ok', PARTIAL: 'r-badge-warn', FAILED: 'r-badge-err', RUNNING: 'r-badge-info', CANCELLED: 'r-badge-muted' }[sessionSt] || 'r-badge-muted') + '">' + sessionSt + '</span></td>' +
+        '<td><span class="r-badge ' + ({ COMPLETED: 'r-badge-ok', PARTIAL: 'r-badge-warn', FAILED: 'r-badge-err', RUNNING: 'r-badge-info', CANCELLED: 'r-badge-muted' }[sessionSt] || 'r-badge-muted') + '">' + sessionSt + '</span>' +
+          (g._resolved ? (function () {
+            var man = g._resolved.reduce(function (n, r) { return n + ((r.manual || []).length); }, 0);
+            var sub = g._resolved.some(function (r) { return r.how === 'claim submitted'; });
+            var t = man ? man + ' manual' : sub ? 'claim submitted' : 'later run';
+            return '<div class="r-muted-sm" style="font-size:10px;margin-top:3px;color:#93c5fd" title="This run stopped part-way; the claim was completed afterwards (' + esc(t) + ')">settled · ' + esc(t) + '</div>';
+          })() : '') + '</td>' +
         '<td class="r-font-mono r-muted-sm" style="font-size:11px" title="' + esc((g.gid && !g.gid.includes('|') ? g.gid : '')) + '">' + esc((g.gid && !g.gid.includes('|') ? (g.gid.length > 28 ? g.gid.substring(0, 28) + '…' : g.gid) : '—')) + '</td>' +
         '<td style="text-align:right;width:20px;padding-right:14px"><span id="rla-' + gKey + '" style="color:var(--text-muted);font-size:10px">▼</span></td>' +
         '</tr>' +
@@ -11005,8 +11062,11 @@
       Promise.all([
         new Promise(function (resolve) { _fetchVibesClaimTotalsMap(resolve); }),
         RS.supa.from('logs').select('job_info,status,timestamp')
-          .eq('app_name', 'VIBES').in('job_info->>tuntutan_no', tnos)
+          .eq('app_name', 'VIBES').in('job_info->>tuntutan_no', tnos),
+        // 06/12/2026 owner: is the claim complete on the JHEV portal now? (later run / manual upload / submitted)
+        RS.supa.rpc('admin_vibes_claim_resolve', { p_tns: tnos }).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; })
       ]).then(function (results) {
+        if (results[2]) RS._vibesResolve = Object.assign(RS._vibesResolve || {}, results[2]);
         _vibesIncompleteMap = results[0] || {};
         _vibesCumulativeMap = _vibesTnoDailyBuckets((results[1] && results[1].data) || []);
         if ($r('r-log-results') !== box) return; // navigated away while fetching
