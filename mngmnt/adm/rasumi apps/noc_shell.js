@@ -6,7 +6,7 @@
   var GROUPS = [
     { id: 'dash', icon: 'fa-gauge-high', img: 'store_nav/dashboard', label: 'Dashboard', hint: 'Overview, system health, device fleet',
       tabs: [['r-dashboard', 'Overview', 'img:admin_monitor/house'], ['r-health', 'System Health', 'img:admin/node_health'], ['r-devices', 'Device Fleet', 'img:device_desktop']] },
-    { id: 'apps', icon: 'fa-layer-group', img: 'nav/app_activity', label: 'App Activity', hint: 'Logs per desktop app',
+    { id: 'apps', icon: 'fa-layer-group', img: 'nav/grp_apps', label: 'App Activity', hint: 'Logs per desktop app',
       tabs: [['r-renamer', 'Renamer HQ', 'img:apps/renamer'], ['r-renamer-fv', 'Renamer FV', 'img:apps/renamer_fv'], ['r-splitter', 'PDF Splitter', 'img:apps/splitter'],
              ['r-studio', 'PDF Studio', 'img:apps/pdf_studio'], ['r-quick', 'Quick Rename', 'img:apps/quick_rename'], ['r-scanify', 'Scanify', 'img:apps/scanify']] },
     { id: 'agents', icon: 'fa-robot', img: 'nav/agents', label: 'Agents', hint: 'VIBES & VIMS automation',
@@ -20,7 +20,7 @@
     { id: 'ops', icon: 'fa-scroll', img: 'admin_monitor/logs', label: 'Logs & Alerts', hint: 'Log explorer, alerts, remote commands',
       tabs: [['r-logs', 'Log Explorer', 'img:admin_monitor/logs'], ['r-alerts', 'Alerts', 'img:admin_monitor/errors'], ['r-commands', 'Commands', 'img:admin/commands']] },
     /* 04/12/2026: everything about security in one place (pages in noc_security.js) */
-    { id: 'security', icon: 'fa-shield-halved', img: 'nav/security', label: 'Security', hint: 'Device access, sign-in activity, audit trail, alerts', superadmin: true,
+    { id: 'security', icon: 'fa-shield-halved', img: 'nav/grp_shield', label: 'Security', hint: 'Device access, sign-in activity, audit trail, alerts', superadmin: true,
       tabs: [['r-sec-devices', 'Device Access', 'img:store_nav/security'], ['r-sec-signins', 'Sign-in Activity', 'img:profile/profile_account_lock'],
              ['r-sec-audit', 'Audit Trail', 'img:admin_monitor/audit'], ['r-sec-alerts', 'Alert Settings', 'img:2fa/authenticator']] },
     { id: 'release', icon: 'fa-rocket', img: 'ui/update', label: 'Release', hint: 'Versions & rollout',
