@@ -1103,7 +1103,7 @@
       '          </div>',
       '          <div id="r-hinv-apps-ttl" style="margin-top:10px;font-size:10px;color:var(--rc-text-dim,#9ca3af);letter-spacing:1px;">APPS (ready the moment they sign up)</div>',
       '          <div id="r-hinv-apps" class="rh-tags" style="margin-top:6px;"></div>',
-      '          <div id="r-hinv-branch-row" style="display:none;margin-top:6px;font-size:11px;color:var(--rc-text-dim,#d1d5db);"><i class="fa-solid fa-store"></i> Store Branch <select id="r-hinv-branch" style="' + _HINV_SEL + 'margin-left:6px;"></select></div>',
+      '          <div id="r-hinv-branch-row" style="display:none;margin-top:6px;font-size:11px;color:var(--rc-text-dim,#d1d5db);"><i class="fa-solid fa-location-dot"></i> Branch <select id="r-hinv-branch" style="' + _HINV_SEL + 'margin-left:6px;"></select></div>',
       '          <div id="r-hinv-btable" style="display:none;margin-top:12px;"></div>',
       '          <div style="display:flex;gap:8px;margin-top:10px;"><button id="r-hinv-send" onclick="rHuserInviteSend()" style="padding:7px 16px;background:var(--rc-cyan,#D97757);color:#000;font-weight:700;border:none;border-radius:4px;cursor:pointer;font-size:11px;font-family:inherit;">SEND INVITE</button><button onclick="rHuserInviteClose()" style="padding:7px 14px;background:transparent;color:var(--rc-text-dim,#9ca3af);font-weight:700;border:1px solid var(--rc-border,#374151);border-radius:4px;cursor:pointer;font-size:11px;font-family:inherit;">CANCEL</button></div>',
       '        </div>',
@@ -14538,7 +14538,12 @@
       '.rh-gchip b{font-weight:600;opacity:.7;margin-left:3px}.rh-gchip:hover{border-color:var(--rc-cyan,#D97757);color:#fff}' +
       '.rh-gchip.on{background:linear-gradient(135deg,rgba(217,119,87,.35),rgba(124,58,237,.3));border-color:var(--rc-cyan,#D97757);color:#fff}' +
       '.rh-gchip.part{border-style:dashed;border-color:var(--rc-cyan,#D97757);color:#f0c9b8}' +
-      '.rh-gm{padding:12px 14px 0}.rh-gm .rh-user{margin-bottom:12px}';
+      '.rh-gm{padding:12px 14px 0}.rh-gm .rh-user{margin-bottom:12px}' +
+      // owner 10/12/2026: cards start collapsed (name row only); click the row = open / close, one card open at a time
+      '#r-husers-list .rh-user:not(.open)>:not(.rh-uhead){display:none!important}' +
+      '#r-husers-list .rh-user>.rh-uhead{cursor:pointer;user-select:none}' +
+      '#r-husers-list .rh-user:not(.open){padding-top:12px;padding-bottom:12px}#r-husers-list .rh-user:not(.open)>.rh-uhead{margin-bottom:0}' +
+      '#r-husers-list .rh-user:not(.open):hover{border-color:var(--rc-cyan,#D97757)}';
     document.head.appendChild(st);
   }
   function _huGrouped(rows) {
@@ -14623,7 +14628,7 @@
         ((wr && Array.isArray(wr.data)) ? wr.data : []).forEach(function (w) { _huWa[String(w.username || '').toLowerCase()] = w; });
       }, function () { _huWa = {}; });
     }).then(function () {
-      return RS.supa.from('users').select('username,role,status,allowed_apps,store_branch,account_type,email,display_name,full_name,department_id,invite_status,auth_id,store_access,google_ok,microsoft_ok,avatar_url,ops_access,failed_login_count,last_login_utc,privilege,signup_host,signup_from').order('username');
+      return RS.supa.from('users').select('username,role,status,allowed_apps,store_branch,account_type,email,display_name,full_name,department_id,invite_status,auth_id,store_access,google_ok,microsoft_ok,avatar_url,ops_access,failed_login_count,last_login_utc,privilege,signup_host,signup_from,dsr_off,counter_indent,courier').order('username');
     }).then(function (res) {
       if (res.error) throw new Error(res.error.message);
       _huUsers = res.data || [];
@@ -14654,7 +14659,7 @@
         var devs = _huDev[String(uname).toLowerCase()] || [];
         var qtxt = [uname, u.display_name, u.full_name, u.email, u.department_id, role].concat(devs.map(function (d) { return d.hostname; })).join(' ').toLowerCase();
         var _ist = u.invite_status === 'invited' ? _invStage(_huInv[String(uname).toLowerCase()]) : null;
-        var row = '<div class="rh-user' + (isMaster ? ' master' : '') + (isActive ? '' : ' off') + '" data-q="' + esc(qtxt) + '"' + (_ist ? ' data-stage="' + _ist.key + '"' : '') + (isMaster ? '' : ' data-sid="' + safeId + '" data-role="' + esc(role) + '"') + '>';
+        var row = '<div class="rh-user' + (isMaster ? ' master' : '') + (isActive ? '' : ' off') + (window._huOpenSid === (isMaster ? '__owner' : safeId) ? ' open' : '') + '" data-q="' + esc(qtxt) + '"' + (_ist ? ' data-stage="' + _ist.key + '"' : '') + (isMaster ? '' : ' data-sid="' + safeId + '" data-role="' + esc(role) + '"') + '>';
         // ---- head: avatar, name, badges, e-mail line, status ----
         var av = (u.avatar_url && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+=*$/.test(u.avatar_url)) ? u.avatar_url : '';
         row += '<div class="rh-uhead"><div class="rh-av">' + (av ? '<img src="' + esc(av) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '<span>' + esc(initial) + '</span></div><div class="rh-uinfo">';
@@ -14714,6 +14719,27 @@
             row += '<label class="rh-tag"><input type="checkbox" id="' + appId + '"' + (checked ? ' checked' : '') + '><span><i class="fa-solid fa-circle-check"></i> ' + esc(app) + '</span></label>';
           }
         });
+        // ---- Daily Sales + Counter (owner 10/12/2026): on/off tags. Daily Sales on = the automatic scope (all / HQ / own branch);
+        //      Counter on = Indent Kaunter and / or Courier (arrow = options). Saved with Save changes (rpc_set_user_dsr_counter). ----
+        var _dsrScope = (function () {
+          if (isMaster || role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'BOD' || ['BOD', 'ACCOUNTANT'].indexOf(u.privilege || '') !== -1) return 'All branches';
+          var b = String(u.store_branch || '').toUpperCase(), d = String(u.department_id || '').toUpperCase();
+          var hasB = ['FVKL', 'FVT', 'FVL', 'FVG', 'RSA'].indexOf(b) !== -1;
+          if (d === 'CLAIM' || (d === 'PHARMACIST' && !hasB)) return 'HQ';
+          return hasB ? b : '';
+        })();
+        if (isMaster) {
+          row += '<label class="rh-tag dis"><input type="checkbox" checked disabled><span><i class="fa-solid fa-circle-check"></i> Daily Sales</span></label>';
+          row += '<label class="rh-tag dis"><input type="checkbox" checked disabled><span><i class="fa-solid fa-circle-check"></i> Counter</span></label>';
+        } else {
+          row += '<label class="rh-tag" title="' + esc(_dsrScope ? 'Daily Sales: ' + _dsrScope + ' (follows the role, department and Branch)' : 'No branch: choose the Branch below, or the department Claim / Pharmacist, to give a scope') + '">' +
+            '<input type="checkbox" id="udsr_' + safeId + '" data-noscope="' + (_dsrScope ? '' : '1') + '" data-off="' + (u.dsr_off ? '1' : '') + '"' + (!u.dsr_off && _dsrScope ? ' checked' : '') + (_dsrScope ? '' : ' disabled') + '><span><i class="fa-solid fa-circle-check"></i> Daily Sales' +
+            (_dsrScope ? ' <em>' + esc(_dsrScope) + '</em>' : ' <em>no branch</em>') + '</span></label>';
+          var _ctrOn = !!(u.counter_indent || u.courier);
+          row += '<label class="rh-tag"><input type="checkbox" id="uctr_' + safeId + '"' + (_ctrOn ? ' checked' : '') +
+            ' onchange="_huCounterMain(\'' + safeId + '\', this.checked)"><span><i class="fa-solid fa-circle-check"></i> Counter' +
+            ' <i class="fa-solid fa-chevron-down rh-car-btn" title="Counter options" onclick="_huCounterOpts(\'' + safeId + '\', event)"></i></span></label>';
+        }
         // ---- Insights (BOD / HR / Accounts dashboard): opened by the Privilege below, not by an app tick ----
         var _insOn = isMaster || role === 'SUPER_ADMIN' || ['BOD', 'HR', 'ACCOUNTANT'].indexOf(u.privilege || '') !== -1;
         row += '<label class="rh-tag dis" title="Insights is opened by the Privilege (BOD, HR or Accounts) below"><input type="checkbox"' + (_insOn ? ' checked' : '') + ' disabled>' +
@@ -14726,6 +14752,14 @@
             '<span><i class="fa-solid fa-circle-check"></i> Ops Centre</span></label>';
         }
         row += '</div>';
+        // ---- Counter options (Counter chip -> arrow) ----
+        if (!isMaster) {
+          row += '<div class="rh-sp" id="uctrp_' + safeId + '" style="display:none;margin:4px 0 10px;padding:10px 12px;border:1px solid rgba(52,211,153,.45);border-radius:10px;background:rgba(52,211,153,.06)">';
+          row += '<div style="font-size:12px;color:#34d399;margin-bottom:8px"><i class="fa-solid fa-cash-register"></i> Counter options</div>';
+          row += '<label class="rh-tag"><input type="checkbox" id="uctri_' + safeId + '"' + (u.counter_indent ? ' checked' : '') + ' onchange="_huCounterSub(\'' + safeId + '\')"><span><i class="fa-solid fa-circle-check"></i> Indent Kaunter</span></label>';
+          row += '<label class="rh-tag"><input type="checkbox" id="uctrc_' + safeId + '"' + (u.courier ? ' checked' : '') + ' onchange="_huCounterSub(\'' + safeId + '\')"><span><i class="fa-solid fa-circle-check"></i> Courier</span></label>';
+          row += '<div style="font-size:11px;color:var(--rc-text-dim,#9ca3af);margin-top:6px">Indent Kaunter: indent from the store to the counter. Courier: courier patients, WhatsApp and DO. Pharmacists of a branch with courier on, and the Courier department, can open Courier without this tick. Counter is still held for Super Admin until it is released.</div></div>';
+        }
         // ---- PO Mailer options (PO Auto Email chip -> arrow) ----
         if (!isMaster) {
           var _acPoOn = apps.indexOf(_AC_PO_PERM) !== -1;
@@ -14788,7 +14822,8 @@
           var storeAppChecked = apps.indexOf('Store Mngmnt') !== -1;
           row += '<div class="rh-opts"><div class="rh-opt"><span><i class="fa-regular fa-user"></i> Account Type</span>';
           row += '<select id="utype_' + safeId + '" class="rh-in"><option value="team"' + (acctType === 'team' ? ' selected' : '') + '>Team (shared ID)</option><option value="individual"' + (acctType === 'individual' ? ' selected' : '') + '>Individual (one person)</option></select></div>';
-          row += '<div class="rh-vsep"></div><div class="rh-opt" id="ubranch_' + safeId + '" style="' + (storeAppChecked ? '' : 'display:none;') + '"><span><i class="fa-solid fa-store"></i> Store Branch</span>';
+          // 10/12/2026 (owner): the branch belongs to the person (Daily Sales, Counter, Store Mngmnt), not to Store Mngmnt only
+          row += '<div class="rh-vsep"></div><div class="rh-opt" id="ubranch_' + safeId + '" title="The branch this person works at: Daily Sales and Counter show this branch; Store Mngmnt is limited to it"><span><i class="fa-solid fa-location-dot"></i> Branch</span>';
           row += '<select id="ubranchsel_' + safeId + '" class="rh-in">';
           _STORE_BRANCH_OPTIONS.forEach(function (opt) { row += '<option value="' + esc(opt.val) + '"' + (opt.val === storeBranch ? ' selected' : '') + '>' + esc(opt.label) + '</option>'; });
           row += '</select></div></div>';
@@ -14916,13 +14951,35 @@
   // checkbox as it's toggled, before Save is even clicked — same UX as
   // #admin-store-branch-group in the desktop app's Admin Settings modal.
   window._toggleHospitalStoreBranch = function (safeId, checked) {
-    var div = document.getElementById('ubranch_' + safeId);
-    if (div) div.style.display = checked ? '' : 'none';
+    // the Branch selector stays visible: it also drives Daily Sales and Counter (10/12/2026)
     var sp = document.getElementById('uspp_' + safeId);
     if (sp) sp.style.display = (checked && sp.dataset.open === '1') ? '' : 'none';
   };
 
   // PO Auto Email chip arrow: show / hide the PO Mailer options (only while PO Auto Email is ticked).
+  // Counter chip (10/12/2026): main tick = at least one of Indent Kaunter / Courier; arrow = the two options
+  window._huCounterOpts = function (safeId, ev) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    var p = document.getElementById('uctrp_' + safeId);
+    if (!p) return;
+    var opening = p.style.display === 'none';
+    p.style.display = opening ? '' : 'none';
+    if (ev && ev.target) ev.target.className = 'fa-solid ' + (opening ? 'fa-chevron-up' : 'fa-chevron-down') + ' rh-car-btn';
+  };
+  window._huCounterMain = function (safeId, on) {
+    var i = document.getElementById('uctri_' + safeId), c = document.getElementById('uctrc_' + safeId);
+    if (!i || !c) return;
+    if (on && !i.checked && !c.checked) i.checked = true;        // switching Counter on gives Indent Kaunter by default
+    if (!on) { i.checked = false; c.checked = false; }
+    var p = document.getElementById('uctrp_' + safeId);
+    if (p && on) p.style.display = '';
+  };
+  window._huCounterSub = function (safeId) {
+    var i = document.getElementById('uctri_' + safeId), c = document.getElementById('uctrc_' + safeId), m = document.getElementById('uctr_' + safeId);
+    if (m && i && c) m.checked = i.checked || c.checked;
+    var card = m && m.closest ? m.closest('.rh-user[data-sid]') : null;
+    if (card) _huRefresh(card);
+  };
   window.rToggleAcPoOpts = function (safeId, ev) {
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }   // the arrow sits inside the chip label: never tick / untick it
     var p = document.getElementById('uacpp_' + safeId);
@@ -15086,8 +15143,10 @@
     var storeOn = card.querySelector('input[id="uapp_' + sid + '_Store_Mngmnt"]');
     var ops = g('uops_'), typ = g('utype_'), br = g('ubranchsel_'), rl = g('urole_');
     var acpo = g('uacpo_');   // PO Mailer option "Create PO in AutoCount" (saved by Save changes; was not tracked, so no button)
+    var dsr = g('udsr_'), ci = g('uctri_'), cc = g('uctrc_');
     return [apps, ops && !ops.disabled && ops.checked ? '1' : '0', typ ? typ.value : '',
-      (storeOn && storeOn.checked && br) ? br.value : '', rl ? rl.value : '', acpo && acpo.checked ? '1' : '0'].join('|');
+      br ? br.value : '', rl ? rl.value : '', acpo && acpo.checked ? '1' : '0',
+      dsr && dsr.checked ? '1' : '0', ci && ci.checked ? '1' : '0', cc && cc.checked ? '1' : '0'].join('|');
   }
   // Ops Centre chip follows the Role + Account Type currently selected (not only the saved ones).
   function _huOpsSync(card) {
@@ -15111,6 +15170,23 @@
     Array.prototype.forEach.call(list.querySelectorAll('.rh-user[data-sid]'), function (card) { card.dataset.snap = _huState(card); });
     if (list.dataset.dirtyBound) return;
     list.dataset.dirtyBound = '1';
+    // owner 10/12/2026: click the name row = open this card (others close) / click again = close. Buttons and links in the
+    // row (status, Store tag, invitation chip) keep their own action.
+    list.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      var head = t.closest('.rh-uhead');
+      if (!head) return;
+      var ctl = t.closest('button, a, input, select, label, textarea, [onclick]');
+      if (ctl && head.contains(ctl)) return;                 // a control inside the row: let it do its own thing
+      var card = head.closest('.rh-user');
+      if (!card) return;
+      var open = !card.classList.contains('open');
+      Array.prototype.forEach.call(list.querySelectorAll('.rh-user.open'), function (c) { if (c !== card) c.classList.remove('open'); });
+      card.classList.toggle('open', open);
+      window._huOpenSid = open ? (card.dataset.sid || '__owner') : null;
+      if (open) setTimeout(function () { try { card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { } }, 30);
+    });
     list.addEventListener('change', function (ev) {
       var card = ev.target && ev.target.closest ? ev.target.closest('.rh-user[data-sid]') : null;
       if (!card) return;
@@ -15165,15 +15241,10 @@
     });
     var _acp = document.getElementById('uacpo_' + safeId);   // PO Mailer option, only with PO Auto Email
     if (_acp && _acp.checked && apps.indexOf('PO Auto Email') !== -1) apps.push(_AC_PO_PERM);
-    // store_branch only means anything while Store Mngmnt is checked —
-    // cleared to null otherwise, same rule the desktop app's
-    // saveAdminUser() applies, so an unchecked user is never left locked
-    // to a stale branch from a previous save.
-    var storeBranch = null;
-    if (apps.indexOf('Store Mngmnt') !== -1) {
-      var sel = document.getElementById('ubranchsel_' + safeId);
-      storeBranch = (sel && sel.value) ? sel.value : null;
-    }
+    // 10/12/2026 (owner): the branch is the person's branch (Daily Sales, Counter, Store Mngmnt), saved whatever apps are
+    // ticked. Store Mngmnt still opens only with its own tick; the branch alone gives no Store access.
+    var sel = document.getElementById('ubranchsel_' + safeId);
+    var storeBranch = (sel && sel.value) ? sel.value : null;
     var typeSel = document.getElementById('utype_' + safeId);
     var acctType = typeSel ? typeSel.value : null;
     // BUG FIX (security): same as rToggleHospitalUserStatus above — was a
@@ -15194,6 +15265,16 @@
           ops.defaultChecked = on;
         });
       }
+    }).then(function () {
+      // Daily Sales + Counter (10/12/2026). A Daily Sales tag without a scope (no branch yet) keeps its saved value,
+      // so setting the branch later turns it on by itself.
+      var dsr = document.getElementById('udsr_' + safeId), ci = document.getElementById('uctri_' + safeId), cc = document.getElementById('uctrc_' + safeId);
+      if (!dsr || !ci || !cc) return;
+      var dsrOn = dsr.dataset.noscope ? !dsr.dataset.off : dsr.checked;
+      return RS.supa.rpc('rpc_set_user_dsr_counter', { p_username: username, p_dsr: dsrOn, p_indent: ci.checked, p_courier: cc.checked }).then(function (r3) {
+        if (r3.error) throw new Error(r3.error.message);
+        dsr.dataset.off = dsrOn ? '' : '1';
+      });
     }).then(function () { return apps.length; });
   }
 
@@ -15220,8 +15301,9 @@
     _rHinvStoreToggle();
   }
   window._rHinvStoreToggle = function () {
-    var st = document.getElementById('r-hinv-app-Store_Mngmnt'), row = document.getElementById('r-hinv-branch-row');
-    if (row) row.style.display = (st && st.checked) ? '' : 'none';
+    // 10/12/2026: Branch is always asked (Daily Sales / Counter / Store Mngmnt), not only with Store Mngmnt
+    var row = document.getElementById('r-hinv-branch-row');
+    if (row) row.style.display = '';
   };
   function _inviteApps() {
     return Array.prototype.map.call(document.querySelectorAll('#r-hinv-apps input[data-app]:checked'), function (c) { return c.getAttribute('data-app'); });
@@ -15454,7 +15536,7 @@
     var ph = _hinvIsPharm();
     var list = _hbEmails().filter(function (em) { var st = _hbStatus[em]; return !(st && st.ok) && !_hbRegistered(em) && (!ph || _hbPick[em]); });
     if (!list.length) { rToast('No e-mail ready to invite', 'error'); return; }
-    var apps = _inviteApps(), branch = (apps.indexOf('Store Mngmnt') !== -1 && g('r-hinv-branch')) ? g('r-hinv-branch').value : '';
+    var apps = _inviteApps(), branch = g('r-hinv-branch') ? g('r-hinv-branch').value : '';
     var common = { p_role: g('r-hinv-role').value, p_dept: g('r-hinv-dept').value, p_branch: branch, p_apps: apps, p_store_access: g('r-hinv-store').checked,
                    p_google: g('r-hinv-google').checked, p_microsoft: g('r-hinv-ms').checked };
     _hbBusy = true; var ok = 0, bad = 0;
@@ -15516,7 +15598,7 @@
       ? RS.supa.rpc('rpc_link_legacy_user', { p_username: legacy, p_email: email, p_name: name, p_dept: g('r-hinv-dept').value, p_google: g('r-hinv-google').checked, p_microsoft: g('r-hinv-ms').checked })
       : RS.supa.rpc('rpc_invite_hospital_user', {
         p_name: name, p_email: email, p_role: g('r-hinv-role').value, p_dept: g('r-hinv-dept').value,
-        p_branch: (_inviteApps().indexOf('Store Mngmnt') !== -1 && g('r-hinv-branch')) ? g('r-hinv-branch').value : '',
+        p_branch: g('r-hinv-branch') ? g('r-hinv-branch').value : '',
         p_apps: _inviteApps(), p_store_access: g('r-hinv-store').checked,
         p_google: g('r-hinv-google').checked, p_microsoft: g('r-hinv-ms').checked, p_username: un || null
       });
