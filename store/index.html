@@ -35,7 +35,7 @@
          editing mobile_store.js/.css at the original path updates both
          URLs at once. Keep the ?v= cache-buster here in sync with the
          original index.html any time that file's version bumps. -->
-    <link rel="stylesheet" href="/mngmnt/adm/rasumi%20apps/store/mobile_store.css?v=4.3">
+    <link rel="stylesheet" href="/mngmnt/adm/rasumi%20apps/store/mobile_store.css?v=4.4">
 </head>
 <body>
 
@@ -78,13 +78,16 @@
             <p class="mob-auth-subtitle">RASUMI STORE OPERATIONS PORTAL</p>
             <form id="mob-login-form" onsubmit="submitMobLogin(event)">
                 <div class="mob-input-group">
-                    <input type="text" id="mob-login-userid" placeholder="STAFF ID" required autocomplete="username">
+                    <input type="email" id="mob-login-userid" placeholder="E-MAIL" required autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" title="The same e-mail and password as Rasumi Apps">
                 </div>
                 <div class="mob-input-group">
                     <input type="password" id="mob-login-password" placeholder="PASSWORD" autocomplete="current-password">
                 </div>
                 <button type="submit" id="mob-login-submit" class="mob-cyber-btn">SIGN IN</button>
                 <div id="mob-login-error" class="mob-auth-error"></div>
+                <!-- 10/12/2026: one ID for everything. Shown when the Rasumi account has no two-step verification yet. -->
+                <div id="mob-login-warn" class="mob-auth-warn" style="display:none;"></div>
+                <p class="mob-auth-hint">Use the same e-mail and password as Rasumi Apps.</p>
             </form>
         </div>
     </div>
@@ -124,12 +127,13 @@
             <img src="/mngmnt/adm/rasumi%20apps/store/assets/store_portal_logo.png" alt="Rasumi" class="mob-auth-logo mob-auth-logo-sm" onerror="this.style.display='none'">
             <p class="mob-auth-title"><i class="fa-solid fa-shield-halved"></i> TWO-FACTOR VERIFICATION</p>
             <p class="mob-auth-desc">
-                New device detected. Enter the 6-digit code from your Google Authenticator app.
+                New device detected. Enter the 6-digit code from the authenticator you use for Rasumi Apps.
             </p>
             <form id="mob-totp-verify-form" onsubmit="submitMobTotpVerify(event)">
                 <div class="mob-input-group">
                     <input type="text" id="mob-totp-verify-code" placeholder="ENTER 6-DIGIT CODE" inputmode="numeric" pattern="[0-9]*" maxlength="6" required autocomplete="one-time-code">
                 </div>
+                <label class="mob-auth-remember"><input type="checkbox" id="mob-totp-remember" checked> Remember this phone for 30 days</label>
                 <button type="submit" id="mob-totp-verify-submit" class="mob-cyber-btn"><i class="fa-solid fa-check"></i> VERIFY</button>
                 <div id="mob-totp-verify-error" class="mob-auth-error"></div>
             </form>
@@ -275,15 +279,9 @@
                 <hr class="ps-divider">
 
                 <div class="ps-section">
-                    <div class="ps-section-title">Change Password</div>
-                    <form onsubmit="submitProfilePassword(event)">
-                        <label class="ps-field-label" for="ps-new-password">New Password</label>
-                        <input type="password" id="ps-new-password" class="ps-field-input" placeholder="At least 6 characters" minlength="6" required autocomplete="new-password">
-                        <label class="ps-field-label" for="ps-confirm-password">Confirm New Password</label>
-                        <input type="password" id="ps-confirm-password" class="ps-field-input" placeholder="Re-enter new password" minlength="6" required autocomplete="new-password">
-                        <div class="ps-feedback" id="ps-password-feedback"></div>
-                        <button type="submit" class="btn-primary-sm" style="width:100%;">Change Password</button>
-                    </form>
+                    <div class="ps-section-title">Password and two-step verification</div>
+                    <!-- 10/12/2026: one ID for everything. The password and the two-step code are the Rasumi Apps ones. -->
+                    <p class="ps-field-label" style="text-transform:none;line-height:1.6">You sign in with your Rasumi Apps e-mail and password. Change the password or the two-step verification in Rasumi Apps: Settings &gt; My Profile.</p>
                 </div>
             </div>
         </div>
@@ -694,6 +692,6 @@
     </div>
 
     <!-- Mobile JS Controller -->
-    <script src="/mngmnt/adm/rasumi%20apps/store/mobile_store.js?v=4.8"></script>
+    <script src="/mngmnt/adm/rasumi%20apps/store/mobile_store.js?v=5.0"></script>
 </body>
 </html>

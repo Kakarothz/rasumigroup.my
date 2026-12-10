@@ -807,24 +807,52 @@ document.addEventListener("DOMContentLoaded", async () => {
 // -> submitMobTotpSetup / submitMobTotpVerify finishes the job and hands
 // back the same {success, session_token, user} shape /login's direct
 // success path would have returned.
+// 10/12/2026 (owner): one ID for everything. The phone signs in with the Rasumi Apps e-mail + password and the SAME
+// Rasumi Apps two-step code (POST /auth/login -> /auth/mfa). No separate Staff ID, password or authenticator any more.
+// An account without two-step verification is told to turn it on in Rasumi Apps first.
+let mobMfaMode = null;   // "rasumi" while the /auth/mfa code step is open
 async function submitMobLogin(e) {
     e.preventDefault();
     const userId = document.getElementById("mob-login-userid").value.trim();
     const password = document.getElementById("mob-login-password").value;
     const submitBtn = document.getElementById("mob-login-submit");
     const errEl = document.getElementById("mob-login-error");
+    const warnEl = document.getElementById("mob-login-warn");
     errEl.style.display = "none";
+    if (warnEl) warnEl.style.display = "none";
 
     if (!userId) return;
     submitBtn.disabled = true;
     submitBtn.textContent = "Logging in...";
     try {
         const deviceToken = loadStoredDeviceToken();
-        const { data } = await apiFetch("/login", {
+        const res = await apiFetch("/auth/login", {
             method: "POST",
-            body: { user_id: userId, password, device_token: deviceToken },
+            body: { email: userId, password, device_token: deviceToken },
             auth: false,
         });
+        const data = res.data || {};
+        if (res.status === 404) {
+            errEl.textContent = "The Store Portal server is being updated. Please try again in a few minutes.";
+            errEl.style.display = "block";
+            return;
+        }
+        if (data.status === "mfa_required") {
+            pendingTotpToken = data.pending_token;
+            mobMfaMode = "rasumi";
+            showTotpVerifyScreen();
+            return;
+        }
+        if (data.mfa_off) {
+            if (warnEl) {
+                warnEl.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + escapeHtml(data.message || "Turn on two-step verification in Rasumi Apps first.");
+                warnEl.style.display = "block";
+            } else {
+                errEl.textContent = data.message || "Turn on two-step verification in Rasumi Apps first.";
+                errEl.style.display = "block";
+            }
+            return;
+        }
 
         if (data.status === "totp_setup_required") {
             pendingTotpToken = data.pending_token;
@@ -850,7 +878,7 @@ async function submitMobLogin(e) {
         errEl.style.display = "block";
     } finally {
         submitBtn.disabled = false;
-        submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Log In';
+        submitBtn.textContent = "SIGN IN";       // same label as the page shows before the first try
     }
 }
 
@@ -908,6 +936,26 @@ async function submitMobTotpVerify(e) {
     submitBtn.disabled = true;
     submitBtn.textContent = "Verifying...";
     try {
+        if (mobMfaMode === "rasumi") {
+            // the Rasumi Apps authenticator code; the encrypted pending token carries the sign-in (5 min)
+            const rem = document.getElementById("mob-totp-remember");
+            const res = await fetch(`${STORE_API_BASE_URL}/auth/mfa`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ pending_token: pendingTotpToken, code, remember: !rem || rem.checked, device_token: loadStoredDeviceToken() }),
+            });
+            const d = await res.json().catch(() => ({}));
+            if (d.expired) { mobMfaMode = null; pendingTotpToken = null; showLoginScreen(d.message || "This step timed out. Log in again."); return; }
+            if (d.mfa_off) { mobMfaMode = null; showLoginScreen(); const w = document.getElementById("mob-login-warn"); if (w) { w.textContent = d.message; w.style.display = "block"; } return; }
+            if (!d.success) {
+                errEl.textContent = d.message || "Incorrect code.";
+                errEl.style.display = "block";
+                return;
+            }
+            mobMfaMode = null;
+            finishMobTotpLogin(d);
+            return;
+        }
         const { data } = await totpFetch("/totp/verify", { code, trust_device: true });
         if (!data.success) {
             errEl.textContent = data.message || "Incorrect code.";

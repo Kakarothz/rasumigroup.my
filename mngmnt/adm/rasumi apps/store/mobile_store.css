@@ -320,6 +320,37 @@ body {
     min-height: 16px;
 }
 
+/* 10/12/2026: Rasumi account sign-in (one ID for everything) */
+.mob-auth-warn {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 184, 77, .55);
+    border-radius: 8px;
+    background: rgba(255, 184, 77, .08);
+    color: #ffb84d;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    line-height: 1.6;
+    text-align: left;
+}
+.mob-auth-hint {
+    margin-top: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: #848d97;
+}
+.mob-auth-remember {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: #c9d1d9;
+    cursor: pointer;
+}
+.mob-auth-remember input { width: 16px; height: 16px; accent-color: #ff008c; margin: 0; }
+
 /* Top Header Bar */
 .mobile-header {
     position: sticky;
