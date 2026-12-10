@@ -7,7 +7,7 @@
    Python / Rust changes still need a normal release. Data: admin_web_patches / _publish / _revoke, admin_app_rules / _save. */
 (function () {
   'use strict';
-  var data = null, rules = null, tab = 'patch', pick = null, busy = false, msg = '';
+  var data = null, rules = null, tab = 'patch', pick = null, busy = false, msg = '', proj = null, oneRun = false, oneMsg = '';
 
   function esc(v) { return window.rEsc ? window.rEsc(v) : String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function sb() { return window.rSupa && window.rSupa(); }
@@ -20,7 +20,13 @@
   /* ---------- web patch ---------- */
   function panePatch() {
     var ver = (pick && pick.version) || (data && data.latest_version) || '';
-    var h = '<div class="nn-card" style="margin-bottom:14px"><h4>' + I('admin/publish', 18) + ' Publish a web patch</h4>' +
+    var h = '<div class="nn-card" style="margin-bottom:14px"><h4>' + I('admin/publish', 18) + ' One-click publish</h4>' +
+      '<div class="nn-muted" style="margin-bottom:10px">Reads src\\web of the Rasumi Apps project on this PC, takes the version from src\\main.py and the notes from CHANGELOG.md, uploads only what changed and publishes. ' +
+      (proj ? 'Project folder: <b>' + esc(proj.name) + '</b>.' : 'The first time, pick the project folder once (rasumi apps V9.0); it is remembered.') + '</div>' +
+      '<div class="nn-row"><button class="nn-btn p" id="nr-one"' + (busy ? ' disabled' : '') + '>' + (busy && oneRun ? esc(msg || 'Publishing…') : 'Publish changes') + '</button>' +
+      (proj ? '<button class="nn-btn" id="nr-reproj"' + (busy ? ' disabled' : '') + '>Change folder</button>' : '') +
+      (oneMsg ? '<span class="nn-muted">' + esc(oneMsg) + '</span>' : '') + '</div></div>';
+    h += '<div class="nn-card" style="margin-bottom:14px"><h4>' + I('admin/publish', 18) + ' Publish a web patch (manual)</h4>' +
       '<div class="nn-muted" style="margin-bottom:10px">Pick the <b>web</b> folder of the Rasumi Apps source (src\\web). Only files that changed are uploaded. PCs on the same app version get them without a reinstall.</div>' +
       '<div class="nn-row"><label class="nn-btn" style="cursor:pointer">' + I('po/attachment', 14) + ' Pick web folder<input id="nr-dir" type="file" webkitdirectory directory multiple style="display:none"></label>' +
       '<span>App version</span><input id="nr-ver" class="nn-sel" style="min-width:90px;width:90px" value="' + esc(ver) + '">' +
@@ -48,13 +54,13 @@
     return h;
   }
 
-  async function readFolder(files) {
+  async function readFolder(files, verIn, notesIn) {
     msg = 'Reading ' + files.length + ' files…'; busy = true; render();
-    var ver = (document.getElementById('nr-ver') || {}).value || (data && data.latest_version) || '';
+    var ver = verIn || (document.getElementById('nr-ver') || {}).value || (data && data.latest_version) || '';
     var map = {}, blobs = {}, count = 0;
     for (var i = 0; i < files.length; i++) {
-      var f = files[i], rel = String(f.webkitRelativePath || f.name).replace(/\\/g, '/');
-      rel = rel.indexOf('/') >= 0 ? rel.slice(rel.indexOf('/') + 1) : rel;      // drop the picked folder name
+      var f = files[i].file || files[i], rel = files[i].rel || String(f.webkitRelativePath || f.name).replace(/\\/g, '/');
+      if (!files[i].rel) rel = rel.indexOf('/') >= 0 ? rel.slice(rel.indexOf('/') + 1) : rel;      // drop the picked folder name
       if (!rel || SKIP.test(rel)) continue;
       var sha = hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
       map[rel] = sha; blobs[sha] = f; count++;
@@ -69,17 +75,20 @@
     var changed = Object.keys(map).filter(function (k) { return !prevFiles || prevFiles[k] !== map[k]; }).sort();
     var up = Object.keys(blobs).filter(function (s) { return !known[s] && (!prevFiles || Object.keys(prevFiles).every(function (k) { return prevFiles[k] !== s; })); });
     var bytes = up.reduce(function (t, s) { return t + blobs[s].size; }, 0);
-    pick = { version: ver, files: map, blobs: blobs, count: count, changed: changed, prev: prevFiles ? prev : null, upload: up, uploadBytes: bytes, notes: (document.getElementById('nr-notes') || {}).value || '' };
+    pick = { version: ver, files: map, blobs: blobs, count: count, changed: changed, prev: prevFiles ? prev : null, upload: up, uploadBytes: bytes, notes: notesIn || (document.getElementById('nr-notes') || {}).value || '' };
     msg = ''; render();
+    return pick;
   }
 
-  async function publish() {
+  async function publish(silent) {
     var c = sb(); if (!c || !pick || busy) return;
-    pick.version = (document.getElementById('nr-ver').value || '').trim();
-    pick.notes = (document.getElementById('nr-notes').value || '').trim();
+    if (!silent) {
+      pick.version = (document.getElementById('nr-ver').value || '').trim();
+      pick.notes = (document.getElementById('nr-notes').value || '').trim();
+    }
     if (!/^\d+(\.\d+){1,3}$/.test(pick.version)) { msg = 'Enter the app version, e.g. 15.3'; render(); return; }
     if (!pick.notes) { msg = 'Write what changed (shown in the list and the audit log).'; render(); return; }
-    if (!await rConfirm('Publish ' + (pick.prev ? pick.changed.length + ' changed file(s)' : 'the web folder') + ' to every PC on Rasumi Apps ' + pick.version + '?')) return;
+    if (!silent && !await rConfirm('Publish ' + (pick.prev ? pick.changed.length + ' changed file(s)' : 'the web folder') + ' to every PC on Rasumi Apps ' + pick.version + '?')) return;
     busy = true;
     try {
       for (var i = 0; i < pick.upload.length; i++) {
@@ -92,10 +101,80 @@
       var p = await c.rpc('admin_web_patch_publish', { p_app_version: pick.version, p_files: pick.files, p_changed: pick.prev ? pick.changed : [], p_notes: pick.notes });
       if (p.error) throw new Error(p.error.message);
       toast('Web patch #' + p.data.id + ' is live for ' + pick.version, 'success');
+      if (silent) oneMsg = 'Patch #' + p.data.id + ' is live for ' + pick.version + ' · ' + (pick.prev ? pick.changed.join(', ') : 'first patch');
       pick = null; msg = '';
       load();
     } catch (e) { msg = 'Failed: ' + (e.message || e); }
     busy = false; render();
+  }
+
+  /* ---------- one click (10/12/2026): the project folder is remembered (File System Access API + IndexedDB) ---------- */
+  function idb(fn) {
+    return new Promise(function (res, rej) {
+      var q = indexedDB.open('rasumi_admin', 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore('kv'); };
+      q.onsuccess = function () { var tx = q.result.transaction('kv', fn ? 'readwrite' : 'readonly'), st = tx.objectStore('kv');
+        var r = fn ? st.put(fn, 'webpatch_project') : st.get('webpatch_project'); r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; };
+      q.onerror = function () { rej(q.error); };
+    });
+  }
+  async function projLoad() { try { proj = (await idb()) || null; } catch (e) { proj = null; } render(); }
+  async function projPick() {
+    if (!window.showDirectoryPicker) throw new Error('This browser cannot remember a folder. Use Chrome or Edge, or the manual picker below.');
+    var h = await window.showDirectoryPicker({ id: 'rasumi-project', mode: 'read' });
+    proj = h; try { await idb(h); } catch (e) { }
+    return h;
+  }
+  async function sub(dir, path) { var d = dir; for (var p of path) d = await d.getDirectoryHandle(p); return d; }
+  async function fileText(dir, path) { try { var d = await sub(dir, path.slice(0, -1)); return await (await (await d.getFileHandle(path[path.length - 1])).getFile()).text(); } catch (e) { return null; } }
+  async function walk(dir, pre, out) {
+    for await (var [name, h] of dir.entries()) {
+      var rel = pre + name;
+      if (SKIP.test(rel + (h.kind === 'directory' ? '/' : ''))) continue;
+      if (h.kind === 'directory') await walk(h, rel + '/', out); else out.push({ rel: rel, file: await h.getFile() });
+    }
+    return out;
+  }
+  function clNotes(txt) {                       // same rule as tools\Publish-WebPatch.ps1: bullets of the top block of CHANGELOG.md
+    if (!txt) return '';
+    var bul = [], started = false, lines = txt.split(/\r?\n/).slice(0, 80);
+    for (var ln of lines) {
+      if (!started) { started = true; continue; }
+      if (!ln.trim()) { if (bul.length) break; else continue; }
+      var m = ln.match(/^- (.+)$/); if (m) { var t = m[1], cut = t.indexOf(':'); if (cut > 10 && cut < 90) t = t.slice(0, cut); bul.push(t.trim()); }
+    }
+    return bul.join('; ').slice(0, 480);
+  }
+  async function oneClick(repick) {
+    if (busy) return;
+    oneMsg = ''; oneRun = true;
+    try {
+      var root = (!repick && proj) || await projPick();
+      if (root.queryPermission && (await root.queryPermission({ mode: 'read' })) !== 'granted' &&
+          (await root.requestPermission({ mode: 'read' })) !== 'granted') throw new Error('Read access to the project folder was not allowed.');
+      var web = null, isWeb = false;
+      try { await root.getFileHandle('index.html'); await root.getFileHandle('store_portal.html'); web = root; isWeb = true; } catch (e) { }
+      if (!web) { try { web = await sub(root, ['src', 'web']); } catch (e) { throw new Error('Pick the Rasumi Apps project folder (the one with src\\web inside).'); } }
+      var mainPy = isWeb ? null : await fileText(root, ['src', 'main.py']);
+      var mv = mainPy && mainPy.match(/^CURRENT_VERSION\s*=\s*"([^"]+)"/m);
+      var ver = (mv && mv[1]) || (data && data.latest_version) || '';
+      if (!/^\d+(\.\d+){1,3}$/.test(ver)) throw new Error('App version not found (src\\main.py CURRENT_VERSION).');
+      busy = true; msg = 'Reading src\\web…'; render();
+      var files = await walk(web, '', []);
+      busy = false;
+      var p = await readFolder(files, ver, '');
+      if (!p) throw new Error(msg || 'This is not the Rasumi Apps web folder.');
+      if (p.prev && !p.changed.length) { pick = null; oneMsg = 'Nothing changed since patch #' + p.prev + '. Nothing to publish.'; return; }
+      var cl = isWeb ? '' : clNotes(await fileText(root, ['CHANGELOG.md']));
+      if (cl && ((data && data.patches) || []).some(function (x) { return (x.notes || '') === cl; })) cl = '';   // CHANGELOG not updated since the last patch
+      var notes = cl || ('Updated: ' + (p.changed.length ? p.changed.slice(0, 8).join(', ') + (p.changed.length > 8 ? ' +' + (p.changed.length - 8) : '') : 'web folder'));
+      p.notes = notes;
+      await publish(true);
+      if (msg && /^Failed/.test(msg)) oneMsg = msg;
+    } catch (e) {
+      busy = false;
+      if (e && e.name === 'AbortError') oneMsg = ''; else oneMsg = 'Not published: ' + ((e && e.message) || e);
+    } finally { oneRun = false; render(); }
   }
 
   /* ---------- app rules ---------- */
@@ -168,6 +247,8 @@
       if (t === o || t.closest('.nn-close') || t.id === 'nr-close') { if (busy && !await rConfirm('Publishing is running. Close anyway?')) return; o.remove(); return; }
       if ((b = t.closest('.nn-tab'))) { tab = b.getAttribute('data-tab'); render(); return; }
       if (t.id === 'nr-publish') { publish(); return; }
+      if (t.id === 'nr-one') { oneClick(false); return; }
+      if (t.id === 'nr-reproj') { oneClick(true); return; }
       if ((b = t.closest('[data-revoke]'))) {
         var id = b.getAttribute('data-revoke');
         if (!await rConfirm('Revoke web patch #' + id + '? PCs go back to the files of their installed version.')) return;
@@ -177,7 +258,7 @@
       if ((b = t.closest('[data-save]'))) { saveRule(b.getAttribute('data-save')); return; }
     });
     o.addEventListener('change', function (e) { if (e.target.id === 'nr-dir' && e.target.files && e.target.files.length) readFolder(e.target.files); });
-    data = null; rules = null; pick = null; msg = ''; busy = false; tab = which || 'patch'; render(); load(); loadRules();
+    data = null; rules = null; pick = null; msg = ''; oneMsg = ''; busy = false; tab = which || 'patch'; render(); load(); loadRules(); projLoad();
   }
   window.rOpenAppUpdates = open;
 
