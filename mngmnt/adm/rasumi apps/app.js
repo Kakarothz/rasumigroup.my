@@ -7841,6 +7841,18 @@
   window.rPpTest = function (k) {
     if (RS.userRole !== 'superadmin') return;
     var btn = $r('pp-test-' + k), res = $r('pp-res-' + k);
+    if (k === 'cloudshare') {  // tested server-side (edge function), no admin PC needed
+      if (btn) btn.disabled = true;
+      if (res) { res.style.color = '#6B7A8F'; res.textContent = 'Testing...'; }
+      RS.supa.auth.getSession().then(function (r) {
+        var tok = r && r.data && r.data.session ? r.data.session.access_token : '';
+        return fetch(RASUMI_SUPABASE_URL + '/functions/v1/cloudshare-test', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: RASUMI_SUPABASE_ANON_KEY, Authorization: 'Bearer ' + tok }, body: '{}' }).then(function (x) { return x.json(); });
+      }).then(function (d) {
+        if (res) { res.style.color = d.ok ? '#34d399' : '#f87171'; res.textContent = d.message || ''; }
+      }).catch(function (e) { if (res) { res.style.color = '#f87171'; res.textContent = e.message; } })
+        .then(function () { if (btn) btn.disabled = false; });
+      return;
+    }
     if (!_ppMachine) { rToast('No admin PC reported yet — open the desktop app on the admin PC first', 'error'); return; }
     var busy = function (m, c) { if (res) { res.style.color = c || '#6B7A8F'; res.textContent = m; } };
     if (btn) btn.disabled = true;
@@ -8485,8 +8497,9 @@
           '<input class="r-filter-input" id="sp-url-' + k + '" placeholder="Portal URL" value="' + esc(p.url || '') + '"' + (canWrite ? '' : ' disabled') + '>' +
           '<input class="r-filter-input" id="sp-user-' + k + '" placeholder="ID / username" autocomplete="off" value="' + esc(p.username || '') + '"' + (canWrite ? '' : ' disabled') + '>' +
           '<input class="r-filter-input" id="sp-pass-' + k + '" type="password" autocomplete="new-password" placeholder="' + (p.has_password ? '•••••••• (saved)' : 'Password') + '"' + (canWrite ? '' : ' disabled') + '>' +
-          (canWrite ? '<button class="r-btn-sm" onclick="rSaveSupplierPortal(\'' + k + '\')">Save</button>' : '') +
-          '</div><div style="margin-top:6px;font-size:12px">' + st + '</div></div>';
+          (canWrite ? '<div style="display:flex;gap:6px"><button class="r-btn-sm" onclick="rSaveSupplierPortal(\'' + k + '\')">Save</button>' +
+            (p.portal_key === 'cloudshare' ? '<button class="r-btn-sm" id="cs-test-btn" onclick="rTestCloudShare()"' + (p.has_password ? '' : ' disabled title="Save the API key first"') + '>Test</button>' : '') + '</div>' : '') +
+          '</div><div style="margin-top:6px;font-size:12px"' + (p.portal_key === 'cloudshare' ? ' id="cs-test-st"' : '') + '>' + st + '</div></div>';
       }
       var csRow = rows.filter(function (p) { return p.portal_key === 'cloudshare'; })[0];
       window._rCsKeySaved = !!(csRow && csRow.has_password);
@@ -8528,6 +8541,24 @@
         '<div style="display:flex;gap:8px">' + btn('docushare', 'DocuShare', 'fa-server') + btn('cloudshare', 'Rasumi CloudShare', 'fa-cloud') + '</div></div></div>';
     });
   };
+  // Test Rasumi CloudShare from the browser: edge function cloudshare-test decrypts the key server-side and pings CloudShare.
+  window.rTestCloudShare = function () {
+    if (RS.userRole !== 'superadmin' || !RS.supa) return;
+    var btn = document.getElementById('cs-test-btn'), st = document.getElementById('cs-test-st');
+    if (btn) { btn.disabled = true; btn.textContent = 'Testing...'; }
+    RS.supa.auth.getSession().then(function (r) {
+      var tok = r && r.data && r.data.session ? r.data.session.access_token : '';
+      return fetch(RASUMI_SUPABASE_URL + '/functions/v1/cloudshare-test', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', apikey: RASUMI_SUPABASE_ANON_KEY, Authorization: 'Bearer ' + tok }, body: '{}'
+      }).then(function (x) { return x.json(); });
+    }).then(function (d) {
+      rToast(d.message || (d.ok ? 'Connected' : 'Test failed'), d.ok ? 'success' : 'error');
+      window.rLoadSupplierPortals();
+    }).catch(function (e) {
+      rToast('Test failed: ' + e.message, 'error');
+      if (btn) { btn.disabled = false; btn.textContent = 'Test'; }
+    });
+  };
   window.rSetDocStore = function (mode) {
     if (RS.userRole !== 'superadmin' || !RS.supa) return;
     if (mode === 'cloudshare' && !window._rCsKeySaved) {
@@ -8556,7 +8587,7 @@
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
       '<div><div style="font-weight:600">' + esc(p.username || 'account@rasumi.com.my') + '</div>' +
       '<div style="font-size:11px;color:#6B7A8F;margin-top:2px">Gmail read-only. Searched for supplier invoice PDFs by every Rasumi Apps PC.</div></div>' +
-      (canWrite ? '<button class="r-btn-sm" id="ws-mail-btn" onclick="rWsMailSignIn()" style="display:inline-flex;align-items:center;gap:8px">' +
+      (canWrite && !p.last_login_ok ? '<button class="r-btn-sm" id="ws-mail-btn" onclick="rWsMailSignIn()" style="display:inline-flex;align-items:center;gap:8px">' +
         '<svg width="14" height="14" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg>' +
         (p.last_login_ok ? 'Reconnect' : 'Sign in with Google') + '</button>' : '') +
       '</div><div style="margin-top:6px;font-size:12px" id="ws-mail-st">' + st + '</div></div>';
