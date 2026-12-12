@@ -7812,7 +7812,7 @@
       var poll = {}; ((rs[1] && rs[1].data) || []).forEach(function (p) { poll[p.portal_key] = p; if (p.machine) _ppMachine = p.machine; });
       var rows = rs[0].data || [];
       if (!rows.length) { box.innerHTML = '<div class="r-empty" style="width:100%">No portals configured.</div>'; return; }
-      var order = ['ezrx_fv', 'ezrx', 'dksh_fv', 'dksh', 'docushare'];
+      var order = ['ezrx_fv', 'ezrx', 'dksh_fv', 'dksh', 'docushare', 'cloudshare'];
       rows.sort(function (a, b) { var x = order.indexOf(a.portal_key), y = order.indexOf(b.portal_key); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
       var canTest = RS.userRole === 'superadmin';
       var h = '<div class="r-table-wrap"><table class="r-table"><thead><tr><th>Portal</th><th>URL</th><th>Last sync</th><th>Latency</th><th>Connection</th><th></th></tr></thead><tbody>';
@@ -8467,7 +8467,8 @@
         { id: 'dksh', title: 'DKSH' },
         { id: 'zuellig_mail', title: 'Zuellig invoice mailbox (company e-mail, read-only)' },
         { id: 'workspace_mail', title: 'account@rasumi.com.my invoice mailbox (Google Workspace, read-only)' },
-        { id: 'docushare', title: 'DocuShare' }
+        { id: 'docushare', title: 'DocuShare' },
+        { id: 'cloudshare', title: 'Rasumi CloudShare (URL https://cloudshare.rasumigroup.my, password = API key from CloudShare Admin → API Keys)' }
       ];
       var rows = res.data || [];
       function rowHtml(p, showRole) {
@@ -8487,7 +8488,9 @@
           (canWrite ? '<button class="r-btn-sm" onclick="rSaveSupplierPortal(\'' + k + '\')">Save</button>' : '') +
           '</div><div style="margin-top:6px;font-size:12px">' + st + '</div></div>';
       }
-      box.innerHTML = GROUPS.map(function (g) {
+      var csRow = rows.filter(function (p) { return p.portal_key === 'cloudshare'; })[0];
+      window._rCsKeySaved = !!(csRow && csRow.has_password);
+      box.innerHTML = '<div id="r-docstore-card"></div>' + GROUPS.map(function (g) {
         var members = rows.filter(function (p) { return p.portal_key === g.id || p.portal_key === g.id + '_fv'; })
           .sort(function (a, b) { return /_fv$/.test(a.portal_key) - /_fv$/.test(b.portal_key); });
         if (!members.length) return '';
@@ -8496,6 +8499,49 @@
           '<div style="font-weight:600;margin-bottom:2px">' + esc(g.title) + '</div>' +
           members.map(function (p) { return rowHtml(p, multi); }).join('') + '</div>';
       }).join('') || '<div class="r-empty">No portals configured.</div>';
+      window.rLoadDocStore();
+    });
+  };
+
+  // ── Document storage switch: DocuShare <-> Rasumi CloudShare (sql/app_core/doc_store_switch_v1.sql) ──
+  // Every Rasumi Apps PC and the server worker read this every 60 s. All DocuShare processes (PO Mailer filing,
+  // TNB invoices, JHEV letters, Store invoice search, Doc Assembler) then run the SAME flow against the chosen store.
+  window.rLoadDocStore = function () {
+    var box = document.getElementById('r-docstore-card');
+    if (!box || !RS.supa) return;
+    RS.supa.rpc('doc_store_info', {}).then(function (res) {
+      if (res.error) { box.innerHTML = ''; return; }
+      var d = (res.data || [])[0] || { mode: 'docushare' };
+      var canWrite = RS.userRole === 'superadmin';
+      var cs = d.mode === 'cloudshare';
+      function btn(mode, label, icon) {
+        var on = d.mode === mode;
+        return '<button class="r-btn-sm" ' + (canWrite && !on ? 'onclick="rSetDocStore(\'' + mode + '\')"' : 'disabled') +
+          ' style="display:inline-flex;align-items:center;gap:8px;padding:8px 14px;' + (on ? 'background:#D97757;color:#fff;border-color:#D97757' : '') + '">' +
+          '<i class="fa-solid ' + icon + '"></i>' + label + (on ? ' <span style="font-size:10px;opacity:.85">(ACTIVE)</span>' : '') + '</button>';
+      }
+      box.innerHTML = '<div style="border:1px solid ' + (cs ? '#34d399' : 'rgba(255,255,255,0.12)') + ';border-radius:8px;padding:14px;margin-bottom:14px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+        '<div><div style="font-weight:700;font-size:14px"><i class="fa-solid fa-right-left"></i> Document storage</div>' +
+        '<div style="font-size:12px;color:#9ca3af;margin-top:3px">Where Rasumi Apps files and reads documents (PO / LPO filing, TNB invoices, JHEV letters, Store invoice search, Doc Assembler).</div>' +
+        '<div style="font-size:11px;color:#6B7A8F;margin-top:3px">' + (d.updated_at ? 'Last changed ' + esc(new Date(d.updated_at).toLocaleString()) + (d.updated_by ? ' by ' + esc(d.updated_by) : '') : 'Never changed') + ' · all PCs follow within 1 minute</div></div>' +
+        '<div style="display:flex;gap:8px">' + btn('docushare', 'DocuShare', 'fa-server') + btn('cloudshare', 'Rasumi CloudShare', 'fa-cloud') + '</div></div></div>';
+    });
+  };
+  window.rSetDocStore = function (mode) {
+    if (RS.userRole !== 'superadmin' || !RS.supa) return;
+    if (mode === 'cloudshare' && !window._rCsKeySaved) {
+      rToast('Save the Rasumi CloudShare API key (password field below) first.', 'error');
+      return;
+    }
+    var msg = mode === 'cloudshare'
+      ? 'Switch ALL Rasumi Apps document processes to Rasumi CloudShare?\n\nDocuShare will no longer be written to or read from. PCs follow within 1 minute.'
+      : 'Switch ALL Rasumi Apps document processes back to DocuShare?\n\nRasumi CloudShare will no longer be written to or read from. PCs follow within 1 minute.';
+    if (!confirm(msg)) return;
+    RS.supa.rpc('doc_store_set', { p_mode: mode }).then(function (res) {
+      if (res.error) { rToast('Switch failed: ' + res.error.message, 'error'); return; }
+      rToast('Document storage: ' + (mode === 'cloudshare' ? 'Rasumi CloudShare' : 'DocuShare'), 'success');
+      window.rLoadDocStore();
     });
   };
 
