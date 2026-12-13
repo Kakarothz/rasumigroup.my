@@ -2464,7 +2464,26 @@
   // admin role changes…) survive refresh and are written even while the console
   // is closed. P1 = red, P2 = amber, P3 = info.
   var _nt = { items: [], unread: 0, p1: 0, started: false, seen: null, ch: null, timer: null };
-  var _NT_ICON = { security: 'fa-user-lock', provider: 'fa-key', system: 'fa-envelope-circle-check', device: 'fa-desktop', account: 'fa-user-plus', connection: 'fa-plug-circle-exclamation' };
+  var _NT_ICON = { security: 'fa-user-lock', provider: 'fa-key', system: 'fa-envelope-circle-check', device: 'fa-desktop', account: 'fa-user-plus', connection: 'fa-plug-circle-exclamation', document: 'fa-file-circle-exclamation' };
+
+  // Owner 13/12/2026: everywhere in the console a person is shown by nickname (no bin/binti, no e-mail, no login ID).
+  // Full names only appear in Insight reports. Map comes from admin_user_nicks() (username + e-mail -> nickname).
+  window.rNick = function (v) {
+    var k = String(v || '').trim();
+    if (!k) return '';
+    var n = (RS._nicks || {})[k.toLowerCase()];
+    if (n) return n;
+    if (!RS._nicks) window.rLoadNicks();
+    return k.indexOf('@') > 0 ? k.split('@')[0] : k;
+  };
+  window.rLoadNicks = function () {
+    if (!RS.supa || RS.userRole !== 'superadmin' || RS._nicksLoading || (RS._nicksAt && Date.now() - RS._nicksAt < 300000)) return;
+    RS._nicksLoading = true;
+    RS.supa.rpc('admin_user_nicks').then(function (r) {
+      RS._nicksLoading = false;
+      if (r && !r.error && r.data) { RS._nicks = r.data; RS._nicksAt = Date.now(); }
+    }, function () { RS._nicksLoading = false; });
+  };
 
   function _ntAgo(ts) {
     var s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
@@ -3917,6 +3936,7 @@
     _loadUserBranches();
     if (RS.supa && RS.userRole === 'superadmin' && (!RS._lblAt || Date.now() - RS._lblAt > 60000)) {
       RS._lblAt = Date.now();
+      if (window.rLoadNicks) window.rLoadNicks();
       RS.supa.rpc('admin_device_labels').then(function (r) {
         if (r && !r.error && r.data && typeof r.data === 'object') { RS._devLabels = r.data; RS._sideHash = null; updateSideNodeList(); }
       }, function () { });
@@ -7136,7 +7156,7 @@
   function _etProfile(b) {
     var p = (_etData.profile || {}).data || {}, pr = _etData.profile || {};
     var h = '<div class="r-panel" style="max-width:760px"><div class="r-panel-hdr"><h3><i class="fa-solid fa-building-shield"></i> Company profile</h3></div>' +
-      '<div class="r-info-box"><i class="fa-solid fa-circle-info"></i><div>Every tender\'s requirements (read from the notice page) are checked against this profile in the portal\'s Eligibility page and bid score. ' + (pr.updated_by ? 'Last updated by <strong>' + esc(pr.updated_by) + '</strong> · ' + _etDt(pr.updated_at) : 'Not filled in yet.') + '</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;padding:6px 2px">';
+      '<div class="r-info-box"><i class="fa-solid fa-circle-info"></i><div>Every tender\'s requirements (read from the notice page) are checked against this profile in the portal\'s Eligibility page and bid score. ' + (pr.updated_by ? 'Last updated by <strong>' + esc(rNick(pr.updated_by)) + '</strong> · ' + _etDt(pr.updated_at) : 'Not filled in yet.') + '</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;padding:6px 2px">';
     _ET_PROF.forEach(function (f) {
       if (f[2] === 'bool') h += '<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="et-p-' + f[0] + '" ' + (p[f[0]] ? 'checked' : '') + ' style="width:17px;height:17px"> ' + esc(f[1]) + '</label>';
       else h += '<div><div style="font-size:11px;opacity:.75;margin-bottom:4px">' + esc(f[1]) + '</div><input class="r-filter-input" id="et-p-' + f[0] + '" type="' + f[2] + '" value="' + esc(p[f[0]] == null ? '' : p[f[0]]) + '" placeholder="' + esc(f[3] || '') + '" style="width:100%;box-sizing:border-box"></div>';
@@ -7197,7 +7217,7 @@
       '<div class="r-info-box"><i class="fa-solid fa-circle-info"></i><div>Access to Tender (dashboard + e-Tender portal) is the <strong>Tender</strong> app tick on each user in Users. Super Admin always has it. New-tender digests are e-mailed to every user with access. Level 1 bid approval: any user with access; Level 2 (final): Super Admin.</div></div>' +
       '<div class="r-table-wrap"><table class="r-table"><thead><tr><th>User</th><th>Role</th><th>Tender access</th><th>Last login</th></tr></thead><tbody>';
     (_etData.users || []).forEach(function (u) {
-      h += '<tr><td><strong>' + esc(u.full_name || u.username) + '</strong><div style="font-size:10px;opacity:.7">' + esc(u.username) + '</div></td><td>' + esc(u.role || '') + '</td><td>' +
+      h += '<tr><td><strong>' + esc(rNick(u.username)) + '</strong></td><td>' + esc(u.role || '') + '</td><td>' +
         (u.has_access ? _etB('r-badge-ok', u.role === 'SUPER_ADMIN' ? 'Yes (Super Admin)' : 'Yes') : _etB('r-badge-muted', 'No')) + '</td><td>' + _etDt(u.last_login_utc) + '</td></tr>';
     });
     b.innerHTML = h + '</tbody></table></div></div>';
@@ -8316,7 +8336,7 @@
           '<textarea id="po-rcp-cc-' + k + '" class="r-filter-input" rows="9" style="' + fcss + 'resize:vertical"' + ro + '>' + esc((r.cc_addrs || []).join('\n')) + '</textarea>' +
           '<div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px"><span id="po-rcp-st-' + k + '" style="font-size:12px"></span>' +
           (canWrite ? '<button class="r-btn-sm" onclick="rPoRcpSave(\'' + k + '\')">Save</button>' : '') + '</div>' +
-          '<div style="font-size:11px;color:#6B7A8F;margin-top:6px">Last edit: ' + esc(r.updated_by || 'built-in default') + (r.updated_at ? ' · ' + esc(String(r.updated_at).replace('T', ' ').slice(0, 16)) : '') + '</div></div>';
+          '<div style="font-size:11px;color:#6B7A8F;margin-top:6px">Last edit: ' + esc(r.updated_by ? rNick(r.updated_by) : 'built-in default') + (r.updated_at ? ' · ' + esc(String(r.updated_at).replace('T', ' ').slice(0, 16)) : '') + '</div></div>';
       });
       box.innerHTML = h;
     }).catch(function () { box.innerHTML = ''; });
@@ -8343,7 +8363,7 @@
     var _su = t.uses_subject !== false;
     $r('po-tpl-subj').style.display = _su ? '' : 'none'; $r('po-tpl-subjlbl').style.display = _su ? '' : 'none';
     _poTplOrig = _poTplCur();
-    $r('po-tpl-meta').textContent = 'Current template · version ' + t.version + (t.updated_by ? ' · edited by ' + t.updated_by : ' · built-in default') + (t.updated_at ? ' · ' + _poDtPlain(t.updated_at) : '');
+    $r('po-tpl-meta').textContent = 'Current template · version ' + t.version + (t.updated_by ? ' · edited by ' + rNick(t.updated_by) : ' · built-in default') + (t.updated_at ? ' · ' + _poDtPlain(t.updated_at) : '');
     $r('po-tpl-chips').innerHTML =
       (t.scalars || []).map(function (n) { return '<span style="cursor:pointer" onclick="rPoTplInsert(\'' + n + '\')">' + _poTplChip(n, false).replace('contenteditable="false"', '').replace('cursor:default', 'cursor:pointer') + '</span>'; }).join(' ') + ' ' +
       (t.blocks || []).map(function (n) { return '<span style="cursor:pointer" onclick="rPoTplInsert(\'' + n + '\')">' + _poTplChip(n, true).replace('contenteditable="false"', '').replace('cursor:default', 'cursor:pointer') + '</span>'; }).join(' ');
@@ -8540,7 +8560,7 @@
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
         '<div><div style="font-weight:700;font-size:14px"><i class="fa-solid fa-right-left"></i> Document storage</div>' +
         '<div style="font-size:12px;color:#9ca3af;margin-top:3px">Where Rasumi Apps files and reads documents (PO / LPO filing, TNB invoices, JHEV letters, Store invoice search, Doc Assembler).</div>' +
-        '<div style="font-size:11px;color:#6B7A8F;margin-top:3px">' + (d.updated_at ? 'Last changed ' + esc(new Date(d.updated_at).toLocaleString()) + (d.updated_by ? ' by ' + esc(d.updated_by) : '') : 'Never changed') + ' · all PCs follow within 1 minute</div></div>' +
+        '<div style="font-size:11px;color:#6B7A8F;margin-top:3px">' + (d.updated_at ? 'Last changed ' + esc(new Date(d.updated_at).toLocaleString()) + (d.updated_by ? ' by ' + esc(rNick(d.updated_by)) : '') : 'Never changed') + ' · all PCs follow within 1 minute</div></div>' +
         '<div style="display:flex;gap:8px">' + btn('docushare', 'DocuShare', 'fa-server') + btn('cloudshare', 'Rasumi CloudShare', 'fa-cloud') + '</div></div></div>';
     });
   };
@@ -10165,7 +10185,7 @@
       onCancel: function () { },
       onConfirm: function (note) {
         var user = RS.currentUser;
-        var displayName = RS.userNickname || (user && user.email) || 'admin';
+        var displayName = RS.userNickname || (user && user.email ? rNick(user.email) : '') || 'admin';
         var email = (RS.userRole === 'superadmin' ? 'SUPER ADMIN ' : 'ADMIN ') + displayName;
         if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
         RS.supa.from('logs').update({
@@ -10233,7 +10253,7 @@
       onCancel: function () { },
       onConfirm: function (note) {
         var user = RS.currentUser;
-        var displayName = RS.userNickname || (user && user.email) || 'admin';
+        var displayName = RS.userNickname || (user && user.email ? rNick(user.email) : '') || 'admin';
         var email = (RS.userRole === 'superadmin' ? 'SUPER ADMIN ' : 'ADMIN ') + displayName;
         RS.supa.from('logs').update({
           fix_status: 'acknowledged',
@@ -10268,7 +10288,7 @@
       onCancel: function () { },
       onConfirm: function (note) {
         var user = RS.currentUser;
-        var displayName = RS.userNickname || (user && user.email) || 'admin';
+        var displayName = RS.userNickname || (user && user.email ? rNick(user.email) : '') || 'admin';
         var email = (RS.userRole === 'superadmin' ? 'SUPER ADMIN ' : 'ADMIN ') + displayName;
         RS.supa.from('logs').update({
           fix_status: 'acknowledged',
@@ -10299,7 +10319,7 @@
       onCancel: function () { },
       onConfirm: function (note) {
         var user = RS.currentUser;
-        var displayName = RS.userNickname || (user && user.email) || 'admin';
+        var displayName = RS.userNickname || (user && user.email ? rNick(user.email) : '') || 'admin';
         var email = (RS.userRole === 'superadmin' ? 'SUPER ADMIN ' : 'ADMIN ') + displayName;
         if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
         RS.supa.from('logs').update({
@@ -10348,7 +10368,7 @@
       onCancel: function () { },
       onConfirm: function (note) {
         var user = RS.currentUser;
-        var displayName = RS.userNickname || (user && user.email) || 'admin';
+        var displayName = RS.userNickname || (user && user.email ? rNick(user.email) : '') || 'admin';
         var email = (RS.userRole === 'superadmin' ? 'SUPER ADMIN ' : 'ADMIN ') + displayName;
         RS.supa.from('logs').update({
           fix_status: 'fixed',
@@ -14762,8 +14782,8 @@
         var av = (u.avatar_url && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+=*$/.test(u.avatar_url)) ? u.avatar_url : '';
         row += '<div class="rh-uhead"><div class="rh-av">' + (av ? '<img src="' + esc(av) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '<span>' + esc(initial) + '</span></div><div class="rh-uinfo">';
         // Admin Console shows the full name as per IC (sign-up); the nickname is what the app greets the user with
-        var _ttl = (u.full_name || '').trim() || (u.display_name || '').trim() || uname;
-        row += '<div class="rh-uname"><span title="' + esc(u.full_name ? 'Full name (as per IC)' : 'No IC name yet: showing the nickname / user ID') + '">' + esc(_ttl) + '</span><span class="rh-role ' + roleCls + '">' + esc(role) + '</span>';
+        var _ttl = rNick(uname) || (u.display_name || '').trim() || uname;   // owner 13/12/2026: nickname, never the full name
+        row += '<div class="rh-uname"><span title="Nickname (full name is used only in Insight reports)">' + esc(_ttl) + '</span><span class="rh-role ' + roleCls + '">' + esc(role) + '</span>';
         if (u.invite_status === 'invited') row += _invChip(uname);
         // Store Portal has its OWN role / branch (store_user_profiles) - show it so it is never a surprise; click = edit it
         var _sp = _huStoreProfiles.filter(function (p) { return String(p.app_username || '').toLowerCase() === String(uname).toLowerCase(); })[0];
