@@ -7841,6 +7841,7 @@
   window.rPpTest = function (k) {
     if (RS.userRole !== 'superadmin') return;
     var btn = $r('pp-test-' + k), res = $r('pp-res-' + k);
+    if (k === 'pushover') { window.rTestPushover(); return; }  // server-side test, no admin PC needed
     if (k === 'cloudshare') {  // tested server-side (edge function), no admin PC needed
       if (btn) btn.disabled = true;
       if (res) { res.style.color = '#6B7A8F'; res.textContent = 'Testing...'; }
@@ -8480,7 +8481,8 @@
         { id: 'zuellig_mail', title: 'Zuellig invoice mailbox (company e-mail, read-only)' },
         { id: 'workspace_mail', title: 'account@rasumi.com.my invoice mailbox (Google Workspace, read-only)' },
         { id: 'docushare', title: 'DocuShare' },
-        { id: 'cloudshare', title: 'Rasumi CloudShare (URL https://cloudshare.rasumigroup.my, password = API key from CloudShare Admin → API Keys)' }
+        { id: 'cloudshare', title: 'Rasumi CloudShare (URL https://cloudshare.rasumigroup.my, password = API key from CloudShare Admin → API Keys)' },
+        { id: 'pushover', title: 'Pushover phone alerts (ID = your User Key, password = App Token from pushover.net → Your Applications)' }
       ];
       var rows = res.data || [];
       function rowHtml(p, showRole) {
@@ -8498,7 +8500,8 @@
           '<input class="r-filter-input" id="sp-user-' + k + '" placeholder="ID / username" autocomplete="off" value="' + esc(p.username || '') + '"' + (canWrite ? '' : ' disabled') + '>' +
           '<input class="r-filter-input" id="sp-pass-' + k + '" type="password" autocomplete="new-password" placeholder="' + (p.has_password ? '•••••••• (saved)' : 'Password') + '"' + (canWrite ? '' : ' disabled') + '>' +
           (canWrite ? '<div style="display:flex;gap:6px"><button class="r-btn-sm" onclick="rSaveSupplierPortal(\'' + k + '\')">Save</button>' +
-            (p.portal_key === 'cloudshare' ? '<button class="r-btn-sm" id="cs-test-btn" onclick="rTestCloudShare()"' + (p.has_password ? '' : ' disabled title="Save the API key first"') + '>Test</button>' : '') + '</div>' : '') +
+            (p.portal_key === 'cloudshare' ? '<button class="r-btn-sm" id="cs-test-btn" onclick="rTestCloudShare()"' + (p.has_password ? '' : ' disabled title="Save the API key first"') + '>Test</button>' : '') +
+            (p.portal_key === 'pushover' ? '<button class="r-btn-sm" id="po-test-btn" onclick="rTestPushover()"' + (p.has_password && p.username ? '' : ' disabled title="Save the User Key and App Token first"') + '>Test</button>' : '') + '</div>' : '') +
           '</div><div style="margin-top:6px;font-size:12px"' + (p.portal_key === 'cloudshare' ? ' id="cs-test-st"' : '') + '>' + st + '</div></div>';
       }
       var csRow = rows.filter(function (p) { return p.portal_key === 'cloudshare'; })[0];
@@ -8553,6 +8556,24 @@
       }).then(function (x) { return x.json(); });
     }).then(function (d) {
       rToast(d.message || (d.ok ? 'Connected' : 'Test failed'), d.ok ? 'success' : 'error');
+      window.rLoadSupplierPortals();
+    }).catch(function (e) {
+      rToast('Test failed: ' + e.message, 'error');
+      if (btn) { btn.disabled = false; btn.textContent = 'Test'; }
+    });
+  };
+  // Pushover: edge function pushover-flush {test:true} hantar mesej ujian ke phone owner (token dinyahsulit di pelayan)
+  window.rTestPushover = function () {
+    if (RS.userRole !== 'superadmin' || !RS.supa) return;
+    var btn = document.getElementById('po-test-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+    RS.supa.auth.getSession().then(function (r) {
+      var tok = r && r.data && r.data.session ? r.data.session.access_token : '';
+      return fetch(RASUMI_SUPABASE_URL + '/functions/v1/pushover-flush', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', apikey: RASUMI_SUPABASE_ANON_KEY, Authorization: 'Bearer ' + tok }, body: '{"test":true}'
+      }).then(function (x) { return x.json(); });
+    }).then(function (d) {
+      rToast(d.message || (d.ok ? 'Sent' : 'Test failed'), d.ok ? 'success' : 'error');
       window.rLoadSupplierPortals();
     }).catch(function (e) {
       rToast('Test failed: ' + e.message, 'error');
