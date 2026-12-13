@@ -8482,7 +8482,7 @@
         { id: 'workspace_mail', title: 'account@rasumi.com.my invoice mailbox (Google Workspace, read-only)' },
         { id: 'docushare', title: 'DocuShare' },
         { id: 'cloudshare', title: 'Rasumi CloudShare (URL https://cloudshare.rasumigroup.my, password = API key from CloudShare Admin → API Keys)' },
-        { id: 'pushover', title: 'Pushover phone alerts (ID = your User Key, password = App Token from pushover.net → Your Applications)' }
+        { id: 'pushover', title: 'Pushover phone alerts: system alerts go here instead of WhatsApp (WhatsApp takes over if Pushover fails). ID = your User Key, password = App Token from pushover.net → Your Applications' }
       ];
       var rows = res.data || [];
       function rowHtml(p, showRole) {
