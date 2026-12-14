@@ -7295,7 +7295,7 @@
       if (res.error) return _poErr(body, res.error);
       var o = res.data || {};
       var n = function (k) { return o[k] == null ? 0 : o[k]; };
-      body.innerHTML = _poPortalPanel() +
+      body.innerHTML = '<div id="r-po-unsent"></div>' + _poPortalPanel() +
         '<div class="r-metric-row">' +
         metricCard('', n('orders_total'), 'Orders', 'fa-file-invoice', n('orders_branch') + ' branch · ' + n('orders_tender') + ' tender', null, "rPoTab('orders')") +
         metricCard('', n('orders_failed'), 'Draft Failures', 'fa-triangle-exclamation', 'orders with last error', null, "rPoTab('orders')") +
@@ -7313,8 +7313,42 @@
         '<div style="position:relative;height:180px;"><canvas id="r-po-chart"></canvas></div></div>';
       window.rPoLoadPortalStatus();
       window.rLoadPoAutoEmailActivity(true);
+      window.rPoLoadUnsent();
     }).catch(function (e) { _poErr(body, e); });
   }
+
+  // ── PO extracted but never e-mailed (sql: po_unsent_reminder_v1, 14/12/2026) ──
+  // The purchaser who extracted it is reminded hourly (09:17-17:17, Mon-Sat); Super Admin sees the count in the 08:00 report.
+  window.rPoLoadUnsent = function () {
+    var box = $r('r-po-unsent'); if (!box || !RS.supa) return;
+    RS.supa.rpc('po_unsent_list', {}).then(function (res) {
+      if (res.error) { box.innerHTML = ''; return; }
+      var rows = res.data || [];
+      if (!rows.length) { box.innerHTML = ''; return; }
+      var d = function (t) { return t ? esc(_fmtDate(t)) + ' ' + esc(_fmtTime(t)) : '—'; };
+      box.innerHTML = '<div class="r-panel" style="border-color:rgba(245,158,11,0.45)"><div class="r-panel-hdr"><h3><i class="fa-solid fa-envelope-open-text" style="color:#fbbf24"></i> Not e-mailed yet (' + rows.length + ')</h3>' +
+        '<div class="r-filter-bar"><button class="r-btn-sm" onclick="rPoLoadUnsent()"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>' +
+        '<div class="r-info-box"><i class="fa-solid fa-circle-info"></i><div>PO extracted in PO Mailer but no e-mail was sent. The purchaser who extracted it is reminded every working hour after 2 hours. Send it from PO Mailer, or mark it <b>Not needed</b> if it was cancelled or re-issued.</div></div>' +
+        '<div class="r-table-wrap" style="margin-top:8px"><table class="r-table"><thead><tr><th>PO</th><th>Supplier</th><th>Branch</th><th>File</th><th>Extracted by</th><th>Extracted</th><th></th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          var old = Number(r.age_hours) >= 48;
+          return '<tr><td style="font-weight:600' + (old ? ';color:#f87171' : '') + '">' + esc(r.po_no) + '</td><td>' + esc(r.supplier || '—') + '</td><td>' + esc(r.branch || '—') + '</td>' +
+            '<td style="font-size:11px;color:#9ca3af">' + esc(r.source_file || '') + '</td><td>' + esc(rNick(r.extracted_by || '')) + '</td><td style="white-space:nowrap">' + d(r.last_at) + '</td>' +
+            '<td><button class="r-btn-sm" onclick="rPoUnsentDismiss(\'' + esc(r.po_no) + '\')">Not needed</button></td></tr>';
+        }).join('') + '</tbody></table></div></div>';
+    });
+  };
+  window.rPoUnsentDismiss = function (po) {
+    var ask = window.rAsk ? window.rAsk('Mark ' + po + ' as not needed?\nReason (e.g. cancelled, re-issued as PO-xxxxx):', '') : Promise.resolve(prompt('Reason for ' + po));
+    ask.then(function (reason) {
+      if (!reason || !String(reason).trim()) return;
+      RS.supa.rpc('po_unsent_dismiss_set', { p_po: po, p_reason: String(reason).trim() }).then(function (res) {
+        if (res.error) { rToast('Failed: ' + res.error.message, 'error'); return; }
+        rToast(po + ' marked not needed', 'success');
+        window.rPoLoadUnsent();
+      });
+    });
+  };
 
   // ── Orders (incl. DocuShare filing trace) ────────────────────────────────────
   function _poDsCell(ds) {
