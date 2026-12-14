@@ -19,6 +19,10 @@
       tabs: [['r-store', 'Store Portal', 'img:apps/store'], ['r-dsr', 'Daily Sales', 'img:exec/net_sales'], ['r-sr', 'Special Request', 'img:store_nav/special_request']] },
     { id: 'ops', icon: 'fa-scroll', img: 'admin_monitor/logs', label: 'Logs & Alerts', hint: 'Log explorer, alerts, remote commands',
       tabs: [['r-logs', 'Log Explorer', 'img:admin_monitor/logs'], ['r-alerts', 'Alerts', 'img:admin_monitor/errors'], ['r-commands', 'Commands', 'img:admin/commands']] },
+    /* 14/12/2026: every CloudShare admin task in one place (pages in noc_cloudshare.js) */
+    { id: 'cloudshare', icon: 'fa-cloud', img: 'admin_monitor/documents', label: 'CloudShare', hint: 'Homes, cross-home sharing, users, API keys, document storage', superadmin: true,
+      tabs: [['r-cs-overview', 'Overview', 'img:admin_monitor/house'], ['r-cs-sharing', 'Cross-home Sharing', 'fa-share-nodes'], ['r-cs-users', 'Users & Groups', 'img:admin_monitor/users'],
+             ['r-cs-keys', 'API Keys', 'fa-key'], ['r-cs-security', 'Security', 'img:store_nav/security'], ['r-cs-activity', 'Activity', 'img:admin_monitor/audit']] },
     /* 04/12/2026: everything about security in one place (pages in noc_security.js) */
     { id: 'security', icon: 'fa-shield-halved', img: 'nav/grp_shield', label: 'Security', hint: 'Device access, sign-in activity, audit trail, alerts', superadmin: true,
       tabs: [['r-sec-devices', 'Device Access', 'img:store_nav/security'], ['r-sec-signins', 'Sign-in Activity', 'img:profile/profile_account_lock'],

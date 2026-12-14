@@ -140,6 +140,9 @@
   window.rSupa = function () { return RS.supa; };
   window.rRole = function () { return RS.userRole; };
   window.rEsc = function (v) { return esc(v); };
+  /* edge-function base for add-on pages (noc_cloudshare.js); publishable key only, never a secret */
+  window.RASUMI_SUPABASE_URL_CS = RASUMI_SUPABASE_URL;
+  window.RASUMI_SUPABASE_ANON_CS = RASUMI_SUPABASE_ANON_KEY;
   var _TOAST_EMOJI = { '\uD83D\uDD34': 'ui/warning', '\u26A0': 'ui/warning', '\uD83D\uDCE2': 'admin/announcement', '\uD83D\uDCE3': 'admin/announcement' };
 
   function rToast(msg, type, dur) {
@@ -8501,7 +8504,6 @@
         { id: 'zuellig_mail', title: 'Zuellig invoice mailbox (company e-mail, read-only)' },
         { id: 'workspace_mail', title: 'account@rasumi.com.my invoice mailbox (Google Workspace, read-only)' },
         { id: 'docushare', title: 'DocuShare' },
-        { id: 'cloudshare', title: 'Rasumi CloudShare (URL https://cloudshare.rasumigroup.my, password = API key from CloudShare Admin → API Keys)' },
         { id: 'pushover', title: 'Pushover phone alerts: system alerts go here instead of WhatsApp (WhatsApp takes over if Pushover fails). ID = your User Key, password = App Token from pushover.net → Your Applications' }
       ];
       var rows = res.data || [];
@@ -8526,7 +8528,8 @@
       }
       var csRow = rows.filter(function (p) { return p.portal_key === 'cloudshare'; })[0];
       window._rCsKeySaved = !!(csRow && csRow.has_password);
-      box.innerHTML = '<div id="r-docstore-card"></div>' + GROUPS.map(function (g) {
+      // Rasumi CloudShare (keys + DocuShare/CloudShare switch) moved to the CloudShare menu (noc_cloudshare.js, 14/12/2026)
+      box.innerHTML = '<div class="r-info-box" style="margin-bottom:12px"><i class="fa-solid fa-cloud"></i><div>Rasumi CloudShare keys and the <b>Document storage</b> switch (DocuShare / CloudShare) are now in the <b>CloudShare</b> menu → Overview.</div></div>' + GROUPS.map(function (g) {
         var members = rows.filter(function (p) { return p.portal_key === g.id || p.portal_key === g.id + '_fv'; })
           .sort(function (a, b) { return /_fv$/.test(a.portal_key) - /_fv$/.test(b.portal_key); });
         if (!members.length) return '';
