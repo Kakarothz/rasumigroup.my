@@ -14897,8 +14897,12 @@
         }
         // ---- Insights (BOD / HR / Accounts dashboard): opened by the Privilege below, not by an app tick ----
         var _insOn = isMaster || role === 'SUPER_ADMIN' || ['BOD', 'HR', 'ACCOUNTANT'].indexOf(u.privilege || '') !== -1;
-        row += '<label class="rh-tag dis" title="Insights is opened by the Privilege (BOD, HR or Accounts) below"><input type="checkbox"' + (_insOn ? ' checked' : '') + ' disabled>' +
-          '<span><i class="fa-solid fa-circle-check"></i> Insights' + (_insOn && u.privilege ? ' <em>' + esc(u.privilege === 'ACCOUNTANT' ? 'Accounts' : u.privilege) + '</em>' : '') + '</span></label>';
+        // 15/12/2026 owner: set it right here (one place) - a click opens BOD / HR / Accounts / Off and saves at once
+        var _insFixed = isMaster || role === 'SUPER_ADMIN';
+        row += '<label class="rh-tag' + (_insFixed ? ' dis' : '') + '" title="' + (_insFixed ? 'Super Admin always has Insights' : 'Click to choose who opens Insights: BOD, HR or Accounts (finance and staff records)') + '"' +
+          (_insFixed ? '' : ' onclick="rInsightsPick(\'' + q(uname) + '\', this, event)"') + '><input type="checkbox"' + (_insOn ? ' checked' : '') + ' disabled>' +
+          '<span><i class="fa-solid fa-circle-check"></i> Insights' + (_insOn && u.privilege ? ' <em>' + esc(u.privilege === 'ACCOUNTANT' ? 'Accounts' : u.privilege) + '</em>' : '') +
+          (_insFixed ? '' : ' <i class="fa-solid fa-chevron-down rh-car-btn"></i>') + '</span></label>';
         // ---- Ops Centre (agent.rasumigroup.my) — not an app: opens the Operation Centre from Admin Monitor ----
         if (!isMaster) {
           var _opsOk = (role === 'ADMIN' && u.account_type === 'individual');
@@ -14991,7 +14995,7 @@
           row += '<select id="udept_' + safeId + '" class="rh-in">' + _deptOpts(u.department_id) + '</select>';
           row += '<select id="urole_' + safeId + '" class="rh-in">' + ['VIEWER','OPERATOR','BRANCH_USER','DEPT_ADMIN','BOD','ADMIN'].map(function (r) { return '<option value="' + r + '"' + (r === role ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>';
           // Privilege (Rasumi Apps > Admin Monitor > Eksekutif: finance + staff records). Super admin only.
-          row += '<select id="upriv_' + safeId + '" class="rh-in" title="Privilege: BOD, HR or Accounts open the Insights app (finance and staff records)">' + [['', 'No privilege'], ['BOD', 'BOD'], ['HR', 'HR'], ['ACCOUNTANT', 'Accounts']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (u.privilege || '') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+          row += '<select id="upriv_' + safeId + '" class="rh-in" onchange="rSetPrivilege(\'' + q(uname) + '\', this.value)" title="Privilege: BOD, HR or Accounts open the Insights app (finance and staff records). Saved at once.">' + [['', 'No privilege'], ['BOD', 'BOD'], ['HR', 'HR'], ['ACCOUNTANT', 'Accounts']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (u.privilege || '') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
           row += '</div><div class="rh-tags sm">';
           row += '<label class="rh-tag"><input type="checkbox" id="ugoog_' + safeId + '"' + (u.google_ok !== false ? ' checked' : '') + '><span><i class="fa-solid fa-circle-check"></i> Google</span></label>';
           row += '<label class="rh-tag"><input type="checkbox" id="ums_' + safeId + '"' + (u.microsoft_ok !== false ? ' checked' : '') + '><span><i class="fa-solid fa-circle-check"></i> Microsoft</span></label>';
@@ -15801,6 +15805,31 @@
         }).catch(function (err) { rToast('Error: ' + (err.message || String(err)), 'error'); });
       }
     });
+  };
+
+  // Insights privilege, saved at once (15/12/2026: one place, no separate Save)
+  window.rSetPrivilege = function (username, priv) {
+    if (RS.userRole !== 'superadmin') return;
+    if (!RS.supa) { rToast('Supabase not available', 'error'); return; }
+    RS.supa.rpc('admin_console_set_privilege', { p_username: username, p_privilege: priv || '' }).then(function (res) {
+      if (res.error) throw new Error(res.error.message);
+      rToast(username + ' - Insights ' + (priv ? 'on (' + (priv === 'ACCOUNTANT' ? 'Accounts' : priv) + ')' : 'off'), 'success');
+      _loadHospitalUsers();
+    }).catch(function (e) { rToast('Error: ' + (e.message || String(e)), 'error'); });
+  };
+  window.rInsightsPick = function (username, el, ev) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    if (RS.userRole !== 'superadmin') return;
+    var old = document.getElementById('rInsMenu'); if (old) { old.remove(); return; }
+    var r = el.getBoundingClientRect(), m = document.createElement('div');
+    m.id = 'rInsMenu';
+    m.style.cssText = 'position:fixed;z-index:99999;left:' + Math.round(r.left) + 'px;top:' + Math.round(r.bottom + 6) + 'px;background:var(--card,#1d1626);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.35);min-width:190px';
+    m.innerHTML = '<div style="font-size:11px;opacity:.7;padding:4px 8px 6px">Insights shows finance and staff records</div>' +
+      [['BOD', 'BOD'], ['HR', 'HR'], ['ACCOUNTANT', 'Accounts'], ['', 'Off (no Insights)']].map(function (o) {
+        return '<button type="button" data-p="' + o[0] + '" class="rh-btn ghost sm" style="display:block;width:100%;text-align:left;margin:2px 0">' + o[1] + '</button>'; }).join('');
+    document.body.appendChild(m);
+    m.addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (!b) return; m.remove(); rSetPrivilege(username, b.getAttribute('data-p')); });
+    setTimeout(function () { document.addEventListener('click', function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', off); } }); }, 0);
   };
 
   window.rSaveUserIdentity = function (username) {
