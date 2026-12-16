@@ -20,7 +20,11 @@
     sr_submit_blocked:['Submit stopped by the form', '#f59e0b'],
     sr_submit:        ['Submit result', '#2ee59d'],
     sr_received:      ['Request received by purchaser', '#2ee59d'],
-    sr_draft_reminder:['Reminder sent: draft not submitted (30 min)', '#f59e0b']
+    sr_draft_reminder:['Reminder sent: draft not submitted (30 min)', '#f59e0b'],
+    dsr_sent_auto:    ['Daily Sales sent (automatic schedule)', '#2ee59d'],
+    dsr_sent_manual:  ['Daily Sales sent again (Resend by admin)', '#2ee59d'],
+    dsr_resend_click: ['Pressed Resend: Daily Sales', '#e2e8f0'],
+    dsr_rebuild_click:['Pressed Rebuild: Daily Sales', '#e2e8f0']
   };
 
   function esc(v) { return window.rEsc ? window.rEsc(v) : String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -45,6 +49,8 @@
       if (det.how) extra.push(det.how);
       if (det.lines && det.lines.length && /submit|leave|restored/.test(a.action)) extra.push(det.lines.join(' · '));
       if (a.ref && /submit|received/.test(a.action) && a.result === 'ok') extra.push(a.ref);
+      if (/^dsr_/.test(a.action)) { extra.push('report ' + (a.ref || '')); if (det.sent_to) extra.push('to ' + det.sent_to); if (det.result) extra.push([].concat(det.result).join(', ')); if (det.do != null) extra.push(det.do + ' DO'); }
+      if (a.result === 'fail' && /^dsr_sent/.test(a.action)) { txt = 'Daily Sales send FAILED'; color = '#ff5c6c'; }
       if (a.queued) extra.push('sent late (PC was offline)');
       if (a.session_state === 'expired') extra.push('session had expired');
       ev.push({ t: a.ts, ct: a.client_ts, user: a.username, name: a.full_name, branch: a.branch, pc: a.hostname, ver: a.version,
@@ -70,7 +76,7 @@
     var sent = ev.filter(function (e) { return e.txt === 'SENT to purchaser'; }).length;
     var fail = ev.filter(function (e) { return /FAILED/.test(e.txt); }).length;
     var left = ev.filter(function (e) { return /NOT sent/.test(e.txt) && !/FAILED/.test(e.txt); }).length;
-    var h = '<div class="r-panel nh-panel"><div class="r-panel-hdr"><h3><img class="nh-ic" src="assets/icons/admin_monitor/audit.webp" alt="" style="width:22px;height:22px;vertical-align:-5px;margin-right:6px">Activity Trail <span style="font-weight:500;color:var(--rc-text-dim);font-size:12px">· Special Request · cannot be edited or deleted</span></h3>' +
+    var h = '<div class="r-panel nh-panel"><div class="r-panel-hdr"><h3><img class="nh-ic" src="assets/icons/admin_monitor/audit.webp" alt="" style="width:22px;height:22px;vertical-align:-5px;margin-right:6px">Activity Trail <span style="font-weight:500;color:var(--rc-text-dim);font-size:12px">· Special Request &amp; Daily Sales · cannot be edited or deleted</span></h3>' +
       '<div class="r-filter-bar"><input class="r-filter-input" id="act-user" placeholder="User or name…" value="' + esc(st.user) + '">' +
       '<input class="r-filter-input" id="act-branch" placeholder="Branch (FVKL)" style="max-width:120px" value="' + esc(st.branch) + '">' +
       '<select class="r-filter-sel" id="act-days">' + [1, 7, 30, 90].map(function (n) { return '<option value="' + n + '"' + (n === st.days ? ' selected' : '') + '>Last ' + (n === 1 ? '24 hours' : n + ' days') + '</option>'; }).join('') + '</select></div></div>';
