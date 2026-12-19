@@ -2,13 +2,14 @@
    Device Access   - every PC that signs in to Rasumi Apps: Approved / Pending / Blocked, approve or block (one or many),
                      mode Alert only / Strict. Data: admin_sec_overview, admin_sec_device_set, admin_sec_mode_set.
    Sign-in Activity- every sign-in through the device check (allowed, held, blocked) + devices per ID. admin_sec_signins.
+   Web Access      - Rasumi Apps web (19/12/2026): signed in now, trusted browsers, every web sign-in with place, rules. admin_web_access(_act).
    Audit Trail     - who approved / blocked / changed the mode and when (read-only table). admin_sec_audit.
    Alert Settings  - where the security alert goes (owner only, fixed) and the last alerts sent. admin_sec_alert_settings.
    Adds its routes without touching app.js routing (same as noc_sr.js). */
 (function () {
   'use strict';
-  var ROUTES = { 'r-sec-devices': 'Device Access', 'r-sec-signins': 'Sign-in Activity', 'r-sec-audit': 'Audit Trail', 'r-sec-alerts': 'Alert Settings' };
-  var st = { route: null, ov: null, sel: {}, f: 'all', q: '', timer: null, busy: false, signins: null, audit: null, alerts: null, err: null };
+  var ROUTES = { 'r-sec-devices': 'Device Access', 'r-sec-signins': 'Sign-in Activity', 'r-sec-web': 'Web Access', 'r-sec-audit': 'Audit Trail', 'r-sec-alerts': 'Alert Settings' };
+  var st = { web: null, wtab: 'sessions', wq: '', wdays: 7, route: null, ov: null, sel: {}, f: 'all', q: '', timer: null, busy: false, signins: null, audit: null, alerts: null, err: null };
   var G = '#22ff88', Y = '#ffb020', R = '#ff3b5c', C = '#22d3ee';
 
   var CSS = '' +
@@ -237,6 +238,102 @@
   }
   function loadSignins() { sb().rpc('admin_sec_signins', { p_days: 7 }).then(function (r) { st.signins = r.error ? { rows: [], per_user: [] } : r.data; if (st.route === 'r-sec-signins') renderSignins(); }); }
 
+
+  /* ───────── Web Access (19/12/2026): Rasumi Apps web (apps. / insights. / tender.rasumigroup.my) ─────────
+     Who is signed in now, trusted browsers (max per user from Rules), every sign-in attempt with place and IP, and the rules.
+     Data: admin_web_access(p_days), admin_web_access_act(...). Rasumi Apps on PC stays under Device Access / Sign-in Activity. */
+  var WRES = { signed_in: ['SIGNED IN', 'r-badge-ok'], wrong_password: ['WRONG PASSWORD', 'r-badge-err'], wrong_code: ['WRONG 2-STEP CODE', 'r-badge-err'],
+               not_invited: ['NOT INVITED', 'r-badge-err'], locked: ['LOCKED', 'r-badge-err'], blocked_device: ['BLOCKED BROWSER', 'r-badge-err'],
+               device_limit: ['DEVICE LIMIT', 'r-badge-warn'], device_removed: ['DEVICE REMOVED', 'r-badge-warn'], device_blocked: ['DEVICE BLOCKED', 'r-badge-err'],
+               device_unblocked: ['DEVICE UNBLOCKED', 'r-badge-warn'], denied: ['ACCESS DENIED', 'r-badge-err'], failed: ['FAILED', 'r-badge-err'] };
+  function wPlace(x) { var p = esc(x.place || '—'); if (x.gps && x.lat != null) p += ' <a class="sec-sub" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + x.lat + ',' + x.lng + '">· GPS map</a>'; else if (x.gps) p += ' <span class="sec-sub">· GPS</span>'; return p; }
+  function wMatch(o) { var q = st.wq.trim().toLowerCase(); return !q || [o.username, o.email, o.label, o.place, o.ip, o.result, o.method].join(' ').toLowerCase().indexOf(q) >= 0; }
+  function renderWeb() {
+    var v = view(); if (!v) return;
+    var d = st.web, h = '<div class="r-panel"><div class="r-panel-hdr"><h3>' + img('profile/profile_devices_monitor', 22).replace('class="sec-ib"', 'class="sec-ib" style="width:22px;height:22px;vertical-align:-5px;margin-right:8px"') +
+      'WEB ACCESS <span class="sec-dim" style="font-size:12px;font-weight:500">· apps. / insights. / tender.rasumigroup.my</span></h3></div>';
+    if (!d) { v.innerHTML = h + '<div class="r-empty"><span class="r-spin"></span> Loading…</div></div>'; return; }
+    var k = d.kpi || {};
+    h += '<div class="sec-row" style="grid-template-columns:repeat(5,minmax(0,1fr))">' +
+      card(G, 'web --online', k.online || 0, 'signed in now', '', 'sessions') +
+      card(C, 'web --devices', k.devices || 0, 'trusted browsers', '', 'devices') +
+      card(R, 'web --failed-24h', k.failed24 || 0, 'failed sign-ins · 24 h', '', 'events') +
+      card(Y, 'web --new-country', k.newcc7 || 0, 'new country · 7 days', '', 'events') +
+      card(R, 'web --not-invited', k.notinvited7 || 0, 'not invited · 7 days', '', 'events') + '</div>';
+    var tabs = [['sessions', 'Signed in now'], ['devices', 'Devices'], ['events', 'Sign-in activity'], ['rules', 'Rules']];
+    h += '<div class="sec-mode" style="border-color:rgba(34,211,238,.3);background:#03090b">' + tabs.map(function (t) {
+      return '<button class="r-btn-sm' + (st.wtab === t[0] ? ' act' : '') + '" data-wtab="' + t[0] + '">' + t[1] + '</button>'; }).join(' ') +
+      (st.wtab !== 'rules' ? '<span class="sw"><input id="sec-wq" class="r-input" placeholder="Search user, device, IP or place" value="' + esc(st.wq) + '" style="min-width:220px">' +
+        (st.wtab === 'events' ? ' <select id="sec-wdays" class="r-input">' + [1, 7, 30, 90].map(function (n) { return '<option value="' + n + '"' + (st.wdays === n ? ' selected' : '') + '>Last ' + n + (n === 1 ? ' day' : ' days') + '</option>'; }).join('') + '</select>' : '') +
+        ' <button class="r-btn-sm" data-wcsv="1">Export CSV</button></span>' : '') + '</div>';
+    if (st.wtab === 'sessions') {
+      var se = (d.sessions || []).filter(wMatch);
+      h += se.length ? '<div class="r-table-wrap"><table class="r-table"><thead><tr><th>USER</th><th>DEVICE</th><th>LOCATION</th><th class="sec-hide-m">IP</th><th>SIGNED IN</th><th>LAST ACTIVE</th><th></th></tr></thead><tbody>' +
+        se.map(function (x) { return '<tr><td>' + esc(who(x.username)) + '</td><td>' + esc(x.label || '—') + '</td><td>' + wPlace(x) + '</td><td class="r-font-mono sec-hide-m">' + esc(x.ip || '—') +
+          '</td><td style="white-space:nowrap">' + esc(hm(x.created_at)) + '</td><td>' + esc(ago(x.last_seen)) + '</td><td><button class="r-btn-sm sec-btn-r" data-wact="signout_session" data-tok="' + esc(x.token_hash) + '" data-u="' + esc(x.username) + '">Sign out</button></td></tr>'; }).join('') +
+        '</tbody></table></div>' : '<div class="r-empty">Nobody is signed in on the web right now.</div>';
+    } else if (st.wtab === 'devices') {
+      var dv = (d.devices || []).filter(wMatch);
+      h += dv.length ? '<div class="r-table-wrap"><table class="r-table"><thead><tr><th>USER</th><th>DEVICE</th><th class="sec-hide-m">ADDED</th><th>LAST USED</th><th>LAST PLACE</th><th>STATUS</th><th></th></tr></thead><tbody>' +
+        dv.map(function (x) {
+          var b = x.status === 'trusted' ? ['TRUSTED', 'r-badge-ok'] : x.status === 'blocked' ? ['BLOCKED', 'r-badge-err'] : ['REMOVED', 'r-badge-warn'];
+          var act = x.status === 'blocked' ? '<button class="r-btn-sm sec-btn-g" data-wact="unblock_device" data-u="' + esc(x.username) + '" data-dev="' + esc(x.device_id) + '">Unblock</button>'
+            : (x.status === 'trusted' ? '<button class="r-btn-sm" data-wact="remove_device" data-u="' + esc(x.username) + '" data-dev="' + esc(x.device_id) + '">Remove</button> ' : '') +
+              '<button class="r-btn-sm sec-btn-r" data-wact="block_device" data-u="' + esc(x.username) + '" data-dev="' + esc(x.device_id) + '">Block</button>';
+          return '<tr><td>' + esc(who(x.username)) + '</td><td>' + esc(x.label || '—') + '</td><td class="sec-hide-m" style="white-space:nowrap">' + esc(hm(x.first_seen)) + '</td><td>' + esc(ago(x.last_seen)) +
+            '</td><td>' + wPlace(x) + '</td><td><span class="r-badge ' + b[1] + '">' + b[0] + '</span></td><td style="white-space:nowrap">' + act + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' : '<div class="r-empty">No web browser has signed in yet.</div>';
+    } else if (st.wtab === 'events') {
+      var ev = (d.events || []).filter(wMatch);
+      h += ev.length ? '<div class="r-table-wrap"><table class="r-table"><thead><tr><th>TIME</th><th>USER / E-MAIL</th><th>RESULT</th><th>DEVICE</th><th>LOCATION</th><th class="sec-hide-m">IP</th><th class="sec-hide-m">METHOD</th></tr></thead><tbody>' +
+        ev.slice(0, 500).map(function (x) { var b = WRES[x.result] || [String(x.result).toUpperCase(), '']; return '<tr><td style="white-space:nowrap">' + esc(hm(x.at)) + '</td><td>' + esc(x.username ? who(x.username) : (x.email || '—')) +
+          (x.username && x.email ? '<div class="sec-sub">' + esc(x.email) + '</div>' : '') + '</td><td><span class="r-badge ' + b[1] + '">' + esc(b[0]) + '</span>' + (x.detail ? '<div class="sec-sub">' + esc(x.detail) + '</div>' : '') +
+          '</td><td>' + esc(x.label || '—') + '</td><td>' + wPlace(x) + '</td><td class="r-font-mono sec-hide-m">' + esc(x.ip || '—') + '</td><td class="sec-hide-m">' + esc(x.method || '—') + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' : '<div class="r-empty">No web sign-in recorded in this period.</div>';
+    } else {
+      var s = d.settings || {};
+      var f = function (key, label, unit, min, max) { return '<tr><td>' + label + '</td><td><input class="r-input" type="number" data-wset="' + key + '" min="' + min + '" max="' + max + '" value="' + esc(s[key]) + '" style="width:90px"> <span class="sec-sub">' + unit + '</span></td></tr>'; };
+      h += '<div class="r-table-wrap"><table class="r-table"><thead><tr><th>RULE</th><th>SETTING</th></tr></thead><tbody>' +
+        f('max_devices', 'Trusted browsers per user', 'browsers (sign-in on one more asks to remove one)', 1, 10) +
+        f('lock_fails', 'Lock after wrong passwords / 2-step codes', 'tries', 3, 20) +
+        f('lock_window_min', '…within', 'minutes', 5, 120) +
+        f('lock_minutes', 'Lock lasts', 'minutes (the Super Admin is told)', 5, 240) +
+        f('keep_days', 'Keep sign-in history', 'days', 30, 730) +
+        '</tbody></table></div><div class="sec-bulk"><button class="r-btn-sm sec-btn-g" data-wsave="1">' + img('ui/save', 14) + 'Save rules</button>' +
+        '<span>Last changed ' + esc(hm(s.updated_at)) + (s.updated_by ? ' by ' + esc(who(s.updated_by)) : '') + '. Phones ask for location after sign-in; alerts go to the user and the Super Admin.</span></div>';
+    }
+    v.innerHTML = h + '</div>';
+    v.querySelectorAll('[data-wtab]').forEach(function (b) { b.onclick = function () { st.wtab = b.getAttribute('data-wtab'); renderWeb(); }; });
+    v.querySelectorAll('.sec-ta').forEach(function (b, i) { b.onclick = function () { st.wtab = ['sessions', 'devices', 'events', 'events', 'events'][i] || 'sessions'; renderWeb(); }; });
+    var qi = document.getElementById('sec-wq');
+    if (qi) qi.oninput = function () { st.wq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(function () { renderWeb(); var n = document.getElementById('sec-wq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+    var wd = document.getElementById('sec-wdays'); if (wd) wd.onchange = function () { st.wdays = Number(wd.value) || 7; st.web = null; renderWeb(); loadWeb(); };
+    v.querySelectorAll('[data-wact]').forEach(function (b) { b.onclick = function () { webAct(b.getAttribute('data-wact'), b.getAttribute('data-u'), b.getAttribute('data-dev'), b.getAttribute('data-tok')); }; });
+    var sv = v.querySelector('[data-wsave]'); if (sv) sv.onclick = function () { var o = {}; v.querySelectorAll('[data-wset]').forEach(function (i) { o[i.getAttribute('data-wset')] = Number(i.value); }); webAct('settings', null, null, null, o); };
+    var cs = v.querySelector('[data-wcsv]'); if (cs) cs.onclick = webCsv;
+  }
+  function ago(t) { if (!t) return '—'; var s = (Date.now() - new Date(t).getTime()) / 1000; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' days ago'; }
+  async function webAct(a, u, dev, tok, settings) {
+    var label = { signout_session: 'Sign out this browser now?', remove_device: 'Remove this trusted browser? It is signed out at once.', block_device: 'Block this browser for this user? It is signed out and cannot sign in again until unblocked.', unblock_device: 'Unblock this browser?' }[a];
+    if (label && !(window.rConfirm ? await window.rConfirm(label) : confirm(label))) return;
+    var r = await sb().rpc('admin_web_access_act', { p_action: a, p_username: u || null, p_device: dev || null, p_token16: tok || null, p_settings: settings || null });
+    if (r.error) { if (window.rAlert) window.rAlert('Could not save: ' + r.error.message); return; }
+    if (window.rToast) window.rToast(a === 'settings' ? 'Rules saved.' : 'Done.', 'success');
+    loadWeb();
+  }
+  function webCsv() {
+    var d = st.web || {}, rows, head;
+    if (st.wtab === 'sessions') { head = ['user', 'device', 'location', 'ip', 'signed_in']; rows = (d.sessions || []).filter(wMatch).map(function (x) { return [x.username, x.label, x.place, x.ip, x.created_at]; }); }
+    else if (st.wtab === 'devices') { head = ['user', 'device', 'status', 'added', 'last_used', 'last_place', 'ip']; rows = (d.devices || []).filter(wMatch).map(function (x) { return [x.username, x.label, x.status, x.first_seen, x.last_seen, x.place, x.ip]; }); }
+    else { head = ['time', 'user', 'email', 'result', 'device', 'location', 'ip', 'method', 'detail', 'lat', 'lng']; rows = (d.events || []).filter(wMatch).map(function (x) { return [x.at, x.username, x.email, x.result, x.label, x.place, x.ip, x.method, x.detail, x.lat, x.lng]; }); }
+    var q = function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var blob = new Blob([[head].concat(rows).map(function (r) { return r.map(q).join(','); }).join('\n')], { type: 'text/csv' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'web_access_' + st.wtab + '_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+  }
+  function loadWeb() { var c = sb(); if (!c) { setTimeout(loadWeb, 500); return; } c.rpc('admin_web_access', { p_days: st.wdays }).then(function (r) {
+    st.web = r.error ? { kpi: {}, sessions: [], devices: [], events: [], settings: {}, err: r.error.message } : r.data;
+    if (st.route !== 'r-sec-web') return; var a = document.activeElement; if (a && (a.id === 'sec-wq' || a.getAttribute('data-wset'))) return; renderWeb(); }); }
+
   /* ───────── Audit Trail ───────── */
   var ACT = { approve: ['APPROVE', G], unblock: ['UNBLOCK', G], block: ['BLOCK', R], block_disable: ['BLOCK + DISABLE', R], mode: ['MODE', Y], seed: ['START', C],
               device_registered: ['NEW DEVICE', C], expire: ['EXPIRED', '#94a3b8'], wa_wrong_code: ['WRONG REF NO.', R] };
@@ -288,7 +385,7 @@
   function open(route) {
     addCss(); st.route = route;
     if (st.timer) { clearInterval(st.timer); st.timer = null; }
-    var fn = { 'r-sec-devices': [renderDevices, loadDevices], 'r-sec-signins': [renderSignins, loadSignins], 'r-sec-audit': [renderAudit, loadAudit], 'r-sec-alerts': [renderAlerts, loadAlerts] }[route];
+    var fn = { 'r-sec-devices': [renderDevices, loadDevices], 'r-sec-signins': [renderSignins, loadSignins], 'r-sec-web': [renderWeb, loadWeb], 'r-sec-audit': [renderAudit, loadAudit], 'r-sec-alerts': [renderAlerts, loadAlerts] }[route];
     fn[0](); fn[1]();
     st.timer = setInterval(function () { if (window.RS_ROUTE !== route) { clearInterval(st.timer); st.timer = null; st.route = null; return; } fn[1](); }, 30000);
   }
