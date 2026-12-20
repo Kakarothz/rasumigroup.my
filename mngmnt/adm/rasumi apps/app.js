@@ -794,6 +794,8 @@
       '      <div class="dropdown-item" onclick="window.open(\'https://sentinel.rasumigroup.my/admin\',\'_blank\',\'noopener\')"><img class="r-menu-ic" src="assets/menu/sentinel.webp?v=1" alt=""> RASUMI SENTINEL</div>',
       // Pixel AI Office: SSO via a one-time code (60 s, single use) - no second login.
       '      <div class="dropdown-item" onclick="window.rOpenAgentOffice()"><img class="r-menu-ic" src="assets/menu/agent_office.webp?v=1" alt=""> AGENT OFFICE</div>',
+      // 20/12/2026: SaaS Clients - e-Tender companies (Free / VIP), Super Admin only (checked in the database)
+      '      <div class="dropdown-item" onclick="window.location.href=\'../saas/\'"><img class="r-menu-ic" src="assets/icons/app_users.webp" alt=""> SAAS CLIENTS</div>',
       '      <div class="dropdown-sep"></div>',
       '      <div class="dropdown-item" id="r-menu-profile" onclick="window.rOpenProfile()"><img class="r-menu-ic" src="assets/menu/update_profile.webp?v=1" alt=""> UPDATE PROFILE</div>',
       '      <div class="dropdown-item" id="r-menu-settings" style="display:none" onclick="window.rOpenSettings()"><img class="r-menu-ic" src="assets/menu/settings.webp?v=1" alt=""> SETTINGS</div>',

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SaaS Clients - Rasumi Admin Console</title>
+  <link rel="icon" href="/mngmnt/adm/assets/favicon-admin.ico?v=2">
+  <link rel="stylesheet" href="saas.css?v=4">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+<!-- 20/12/2026 SaaS Clients (owner-approved: concept B "Clinical" + ring cards). Super Admin of the Admin Console only: every
+     read and change goes through saas_admin / saas_admin_act, which check _is_admin_console_superadmin() in the database. -->
+<body>
+  <div class="sx-app">
+    <aside class="sx-side">
+      <a class="sx-logo" href="../rasumi apps/" title="Rasumi e-Tender">
+        <span class="lg-clip"><img src="assets/etender_logo.png?v=1" alt="Rasumi Medipharma" draggable="false"></span><small>e-TENDER</small>
+      </a>
+      <nav class="sx-nav" id="sx-side"></nav>
+      <div class="sx-foot">SaaS Clients<br><b>Admin Console</b> · Super Admin</div>
+    </aside>
+    <div class="sx-page">
+      <div class="sx-top">
+        <div class="sx-crumb">SaaS Clients<b id="sx-crumb">Dashboard</b></div>
+        <div class="sx-search"><input id="sx-q" placeholder="Search company, e-mail or phone…"></div>
+        <span class="sp"></span>
+        <div class="sx-prof" id="sx-prof">
+          <div class="sx-av" id="sx-av">SA</div>
+          <div class="sx-who"><b>SUPER ADMIN</b><small id="sx-mail"></small></div>
+          <div class="sx-dd hidden" id="sx-dd">
+            <a href="../"><img src="../rasumi apps/assets/menu/main_menu.webp?v=1" alt="">MAIN MENU</a>
+            <div class="sep"></div>
+            <a href="../rasumi apps/"><img src="../rasumi apps/assets/menu/rasumi_apps.webp?v=2" alt="">RASUMI APPS</a>
+            <a href="../sales report/"><img src="../rasumi apps/assets/menu/sales_report.webp?v=1" alt="">SALES REPORT</a>
+            <a href="../camscanner/camscanner_admin/"><img src="../rasumi apps/assets/menu/camscanner.webp?v=2" alt="">CAMSCANNER ADMIN</a>
+            <a class="on" href="./"><img src="../rasumi apps/assets/icons/app_users.webp" alt="">SAAS CLIENTS</a>
+          </div>
+        </div>
+      </div>
+      <main id="sx-main"><div class="sx-empty"><span class="sx-spin"></span> Loading…</div></main>
+    </div>
+  </div>
+  <div class="sx-modal hidden" id="sx-modal"><div class="sx-box" id="sx-box"></div></div>
+  <div class="sx-toast hidden" id="sx-toast"></div>
+  <script src="saas.js?v=3"></script>
+</body>
+</html>
