@@ -206,7 +206,7 @@
     if (!t) { main(hd('CLIENT') + '<div class="sx-empty">This client no longer exists.</div>'); return; }
     var internal = t.plan === 'vvip';
     var h = hd(t.name, internal ? 'Rasumi (internal, VVIP)' : 'client #' + t.id, '<button class="btn" id="sx-back">← All clients</button>' + (internal ? '' :
-      '<button class="btn g" id="sx-plan">Change plan</button><button class="btn" id="sx-edit">Edit</button><button class="btn ' + (t.active ? 'r" id="sx-tog">Disable' : 'g" id="sx-tog">Enable') + '</button>'));
+      (d.accounts.length ? '<button class="btn" id="sx-view">View as client</button>' : '') + '<button class="btn g" id="sx-plan">Change plan</button><button class="btn" id="sx-edit">Edit</button><button class="btn ' + (t.active ? 'r" id="sx-tog">Disable' : 'g" id="sx-tog">Enable') + '</button>'));
     h += '<div class="sx-tabs">' + [['overview', 'Overview'], ['users', 'Users (' + d.accounts.length + ')'], ['plan', 'Plan history (' + d.subs.length + ')'], ['usage', 'Usage'],
       ['requests', 'Requests (' + d.requests.length + ')'], ['notes', 'Notes (' + d.notes.length + ')'], ['activity', 'Activity']].map(function (x) {
       return '<button class="btn' + (st.ctab === x[0] ? ' on' : '') + '" data-ct="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
@@ -245,6 +245,9 @@
     $('sx-main').querySelectorAll('[data-ct]').forEach(function (b) { b.onclick = function () { st.ctab = b.getAttribute('data-ct'); vClient(); }; });
     if (!internal) {
       $('sx-plan').onclick = function () { changePlan(t); };
+      var vb = $('sx-view'); if (vb) vb.onclick = function () {       // the owner who is active first, else any user
+        var a = d.accounts.filter(function (x) { return x.status === 'active' && x.role === 'owner'; })[0] || d.accounts.filter(function (x) { return x.status === 'active'; })[0] || d.accounts[0];
+        viewAs(a.id); };
       $('sx-edit').onclick = function () { editClient(t); };
       $('sx-tog').onclick = function () { confirmBox(t.active ? 'Disable client' : 'Enable client', t.active ? 'Disable <b>' + esc(t.name) + '</b>? Its users are signed out and cannot sign in until you enable it again.' : 'Enable <b>' + esc(t.name) + '</b> again?',
         t.active ? 'Disable' : 'Enable', async function () { await act('tenant_active', { tenant_id: t.id, active: !t.active }); toast('Saved.'); vClient(); }, t.active); };
@@ -298,15 +301,27 @@
         return '<tr><td><b>' + esc(u.name || '—') + '</b><div class="sub2">' + esc(u.phone || '') + '</div></td>' + (inClient ? '' : '<td><a href="#" data-cl="' + u.tenant_id + '">' + esc(u.tenant || '—') + '</a> ' + plan(u.plan) + '</td>') +
           '<td>' + esc(u.role) + '</td><td>' + esc(u.email) + ' ' + (u.email_verified || u.verified ? '' : '<span class="bd b-w">NOT VERIFIED</span>') + '</td><td>' + ago(u.last_login) + '</td><td>' + (u.sessions || 0) + '</td><td>' + s + '</td>' +
           '<td style="white-space:nowrap">' +
+          '<button class="btn sm g" data-va="' + u.id + '" title="Open the e-Tender portal as this user sees it (read only, 30 minutes)">View as</button> ' +
           (locked ? '<button class="btn sm" data-ua="acct_unlock" data-id="' + u.id + '">Unlock</button> ' : '') +
           (!(u.email_verified || u.verified) ? '<button class="btn sm" data-ua="acct_verify" data-id="' + u.id + '">Mark verified</button> ' : '') +
           '<button class="btn sm" data-ua="acct_role" data-id="' + u.id + '" data-role="' + (u.role === 'owner' ? 'member' : 'owner') + '">Make ' + (u.role === 'owner' ? 'member' : 'owner') + '</button> ' +
           (u.sessions ? '<button class="btn sm" data-ua="acct_end_sessions" data-id="' + u.id + '">Sign out</button> ' : '') +
           (u.status === 'active' ? '<button class="btn sm r" data-ua="acct_status" data-st="disabled" data-id="' + u.id + '">Disable</button>' : '<button class="btn sm g" data-ua="acct_status" data-st="active" data-id="' + u.id + '">Enable</button>') +
           '</td></tr>';
-      }).join('') + '</tbody></table></div><div class="note">Password resets: the user uses "Forgot password" on the portal sign-in page (no password is ever shown to admins).</div>';
+      }).join('') + '</tbody></table></div><div class="note">Password resets: the user presses "Forgot password?" on the portal sign-in page and gets a 6-digit code by e-mail (no password is ever shown to admins). "View as" opens the portal as that user sees it, read only, for 30 minutes.</div>';
+  }
+  /* 20/12/2026 "View as client": opens tender.rasumigroup.my in a new tab as this client user, read only, for 30 minutes
+     (the client is not signed out and cannot see it; every view is written to the Audit log) */
+  async function viewAs(accountId) {
+    var w = window.open('about:blank', '_blank');            // opened on the click itself so the browser does not block it
+    try {
+      var r = await act('view_as', { account_id: accountId });
+      if (w) { w.opener = null; w.location.href = r.url; } else location.href = r.url;
+      toast('Opened in a new tab · read only · 30 minutes.');
+    } catch (e) { if (w) w.close(); toast(e.message, true); }
   }
   function wireUsers() {
+    $('sx-main').querySelectorAll('[data-va]').forEach(function (b) { b.onclick = function () { viewAs(Number(b.getAttribute('data-va'))); }; });
     $('sx-main').querySelectorAll('[data-ua]').forEach(function (b) {
       b.onclick = function () {
         var a = b.getAttribute('data-ua'), id = Number(b.getAttribute('data-id'));
