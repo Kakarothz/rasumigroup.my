@@ -251,7 +251,9 @@
   function renderWeb() {
     var v = view(); if (!v) return;
     var d = st.web, h = '<div class="r-panel"><div class="r-panel-hdr"><h3>' + img('profile/profile_devices_monitor', 22).replace('class="sec-ib"', 'class="sec-ib" style="width:22px;height:22px;vertical-align:-5px;margin-right:8px"') +
-      'WEB ACCESS <span class="sec-dim" style="font-size:12px;font-weight:500">· apps. / insights. / tender.rasumigroup.my</span></h3></div>';
+      'WEB ACCESS <span class="sec-dim" style="font-size:12px;font-weight:500">· apps. / insights. / tender.rasumigroup.my</span></h3>' +
+      '<span style="margin-left:auto;display:flex;gap:8px"><button class="r-btn-sm sec-btn-g" data-winv="1" title="apps. / insights. open only on a browser that used an invitation link (or is already signed in). Anyone else sees 404.">Invitation link</button>' +
+      '<button class="r-btn-sm sec-btn-r" data-wrevoke="1" title="Remove web access from every browser of one user (they need a new invitation link)">Revoke web access</button></span></div>';
     if (!d) { v.innerHTML = h + '<div class="r-empty"><span class="r-spin"></span> Loading…</div></div>'; return; }
     var k = d.kpi || {};
     h += '<div class="sec-row" style="grid-template-columns:repeat(5,minmax(0,1fr))">' +
@@ -311,6 +313,8 @@
     v.querySelectorAll('[data-wact]').forEach(function (b) { b.onclick = function () { webAct(b.getAttribute('data-wact'), b.getAttribute('data-u'), b.getAttribute('data-dev'), b.getAttribute('data-tok')); }; });
     var sv = v.querySelector('[data-wsave]'); if (sv) sv.onclick = function () { var o = {}; v.querySelectorAll('[data-wset]').forEach(function (i) { o[i.getAttribute('data-wset')] = Number(i.value); }); webAct('settings', null, null, null, o); };
     var cs = v.querySelector('[data-wcsv]'); if (cs) cs.onclick = webCsv;
+    var wi = v.querySelector('[data-winv]'); if (wi) wi.onclick = function () { webInvite(false); };
+    var wr = v.querySelector('[data-wrevoke]'); if (wr) wr.onclick = function () { webInvite(true); };
   }
   function ago(t) { if (!t) return '—'; var s = (Date.now() - new Date(t).getTime()) / 1000; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' days ago'; }
   async function webAct(a, u, dev, tok, settings) {
@@ -320,6 +324,21 @@
     if (r.error) { if (window.rAlert) window.rAlert('Could not save: ' + r.error.message); return; }
     if (window.rToast) window.rToast(a === 'settings' ? 'Rules saved.' : 'Done.', 'success');
     loadWeb();
+  }
+  /* 22/12/2026: invitation-only web. A link opens apps. / insights. on one browser (single use, 7 days); revoke = all browsers of the user. */
+  function webInvite(revoke) {
+    if (!window.rPrompt) return;
+    window.rPrompt({ title: revoke ? 'Revoke web access' : 'Web invitation link', icon: revoke ? 'fa-ban' : 'fa-link', label: 'Username or e-mail', placeholder: 'e.g. amalina or name@rasumi.com.my',
+      confirmText: revoke ? 'Revoke' : 'Create link', onConfirm: async function (val) {
+        val = String(val || '').trim(); if (!val) return;
+        var r = await sb().rpc(revoke ? 'admin_web_pass_revoke' : 'admin_web_invite_link', { p_username: val });
+        if (r.error) { if (window.rAlert) window.rAlert('Could not do it: ' + r.error.message); return; }
+        var d = r.data || {};
+        if (revoke) { if (window.rToast) window.rToast('Web access removed from ' + (d.revoked || 0) + ' browser(s).', 'success'); return; }
+        if (!d.ok) { if (window.rAlert) window.rAlert(d.error || 'Could not create the link.'); return; }
+        try { await navigator.clipboard.writeText(d.url); } catch (e) { }
+        if (window.rAlert) window.rAlert('Invitation link for ' + d.username + ' (copied to the clipboard). One browser only, valid until ' + d.expires + ':\n\n' + d.url);
+      } });
   }
   function webCsv() {
     var d = st.web || {}, rows, head;
