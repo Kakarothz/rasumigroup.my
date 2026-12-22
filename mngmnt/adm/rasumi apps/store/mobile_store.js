@@ -1861,3 +1861,42 @@ async function submitMobTransferCart() {
         rAlert("❌ Failed to submit transfer: " + err.message);
     }
 }
+
+// 22/12/2026 owner: no Verify button on any 2FA screen. The phone checks the code by itself
+// as soon as the 6th digit is typed or pasted; a wrong code is cleared so the next one can be typed.
+(function mobAuto6() {
+    const PAIRS = [
+        ["mob-totp-setup-form", "mob-totp-setup-code", "mob-totp-setup-submit", "mob-totp-setup-error"],
+        ["mob-totp-verify-form", "mob-totp-verify-code", "mob-totp-verify-submit", "mob-totp-verify-error"],
+    ];
+    function wire() {
+        PAIRS.forEach(([fId, cId, bId, eId]) => {
+            const f = document.getElementById(fId), c = document.getElementById(cId), b = document.getElementById(bId);
+            if (!f || !c || !b || c.dataset.auto6) return;
+            c.dataset.auto6 = "1";
+            b.style.display = "none";
+            const hint = document.createElement("div");
+            hint.className = "mob-auth-hint";
+            hint.setAttribute("aria-live", "polite");
+            hint.textContent = "The code is checked as soon as you type the 6th digit.";
+            b.insertAdjacentElement("afterend", hint);
+            c.addEventListener("input", () => {
+                const v = c.value.replace(/\D/g, "").slice(0, 6);
+                if (c.value !== v) c.value = v;
+                if (v.length !== 6 || b.disabled) return;
+                hint.textContent = "Verifying...";
+                c.readOnly = true;
+                if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event("submit", { cancelable: true }));
+                const t = setInterval(() => {
+                    if (b.disabled) return;
+                    clearInterval(t);
+                    c.readOnly = false;
+                    hint.textContent = "The code is checked as soon as you type the 6th digit.";
+                    const err = document.getElementById(eId);
+                    if (err && err.style.display === "block") { c.value = ""; c.focus(); }
+                }, 150);
+            });
+        });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire); else wire();
+})();

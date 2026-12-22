@@ -96,6 +96,16 @@
             border-color: #ff008c;
             box-shadow: 0 0 8px rgba(255,0,255,0.4);
         }
+        /* Chrome autofill: keep dark field, white text (no white/blue fill) */
+        .input-group input:-webkit-autofill,
+        .input-group input:-webkit-autofill:hover,
+        .input-group input:-webkit-autofill:focus,
+        .input-group input:-webkit-autofill:active {
+            -webkit-text-fill-color: #fff;
+            caret-color: #fff;
+            transition: background-color 600000s 0s, color 600000s 0s, border-color 0.2s, box-shadow 0.2s;
+        }
+        .input-group input:autofill { background: rgba(0,0,0,0.3); color: #fff; }
         .error-text {
             color: #ff4444; font-size: 11px; margin-top: 10px;
             font-family: 'JetBrains Mono', monospace; min-height: 16px;
@@ -340,7 +350,8 @@
                 '  <div style="font-size:11px;color:#848d97;letter-spacing:1px;margin-bottom:20px;">Enter the 6-digit code from your authenticator app</div>',
                 '  <input id="mfa-code" type="text" placeholder="0 0 0 0 0 0" maxlength="6" autocomplete="one-time-code" inputmode="numeric"',
                 '    style="width:100%;box-sizing:border-box;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);color:#fff;padding:14px;text-align:center;font-family:JetBrains Mono,monospace;font-size:22px;letter-spacing:8px;outline:none;margin-bottom:14px;">',
-                '  <button id="mfa-btn-verify" class="cyber-btn">VERIFY CODE</button>',
+                '  <button id="mfa-btn-verify" class="cyber-btn" style="display:none">VERIFY CODE</button>',
+                '  <div id="mfa-status" style="font-size:11px;color:#848d97;letter-spacing:1px;font-family:JetBrains Mono,monospace;min-height:16px;"></div>',
                 '  <div id="mfa-error" class="error-text"></div>',
                 '  <button id="mfa-btn-back" style="margin-top:12px;background:none;border:none;color:#848d97;cursor:pointer;font-size:11px;letter-spacing:1px;font-family:JetBrains Mono,monospace;padding:4px;width:100%;">← Use a different account</button>',
                 '</div>'
@@ -350,6 +361,12 @@
             document.getElementById('mfa-btn-verify').addEventListener('click', _submitMfaCode);
             document.getElementById('mfa-code').addEventListener('keydown', function(e) {
                 if (e.key === 'Enter') _submitMfaCode();
+            });
+            // Auto-verify as soon as 6 digits are in (typed or pasted) — no button
+            document.getElementById('mfa-code').addEventListener('input', function() {
+                var v = this.value.replace(/\D/g, '').slice(0, 6);
+                if (this.value !== v) this.value = v;
+                if (v.length === 6) _submitMfaCode();
             });
             document.getElementById('mfa-btn-back').addEventListener('click', function() {
                 supa.auth.signOut();
@@ -386,18 +403,27 @@
             var codeEl   = document.getElementById('mfa-code');
             var mfaError = document.getElementById('mfa-error');
             var mfaBtn   = document.getElementById('mfa-btn-verify');
+            var mfaStatus = document.getElementById('mfa-status');
             var code = (codeEl ? codeEl.value : '').replace(/\s/g, '');
             if (!code || code.length < 6) { mfaError.innerText = 'Enter the 6-digit code.'; return; }
+            if (mfaBtn.disabled) return; // already verifying
             mfaError.innerText = '';
             mfaBtn.disabled = true;
             mfaBtn.innerText = 'VERIFYING...';
+            if (codeEl) codeEl.readOnly = true;
+            if (mfaStatus) mfaStatus.innerText = 'VERIFYING...';
+            var _mfaDone = function () {
+                mfaBtn.disabled = false; mfaBtn.innerText = 'VERIFY CODE';
+                if (mfaStatus) mfaStatus.innerText = '';
+                if (codeEl) { codeEl.readOnly = false; codeEl.value = ''; codeEl.focus(); }
+            };
 
             if (!_mfaFactorId || !_mfaChallengeId) {
                 // Challenge not ready yet — try to create one first
                 await _createMfaChallenge();
                 if (!_mfaFactorId || !_mfaChallengeId) {
+                    _mfaDone();
                     mfaError.innerText = 'Challenge not ready. Wait a moment and try again.';
-                    mfaBtn.disabled = false; mfaBtn.innerText = 'VERIFY CODE';
                     return;
                 }
             }
@@ -420,8 +446,8 @@
             }
 
             if (error) {
+                _mfaDone();
                 mfaError.innerText = '[ERROR] ' + error.message;
-                mfaBtn.disabled = false; mfaBtn.innerText = 'VERIFY CODE';
                 _mfaChallengeId = null;
                 _createMfaChallenge(); // refresh challenge for retry
             }

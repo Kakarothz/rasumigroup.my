@@ -938,9 +938,10 @@
       '                        <img id="r-2fa-qr" src="" style="width:156px;height:156px;background:#fff;padding:8px;border-radius:6px;margin-bottom:10px;display:block;margin-left:auto;margin-right:auto;">',
       '                        <div style="font-size:9px;color:#6b7280;margin-bottom:6px;letter-spacing:0.5px;">OR ENTER KEY MANUALLY:</div>',
       '                        <code id="r-2fa-secret" style="font-size:11px;color:var(--rc-cyan,#D97757);background:rgba(0,0,0,0.35);padding:6px 10px;border-radius:3px;word-break:break-all;display:block;margin-bottom:14px;text-align:left;"></code>',
-      '                        <input type="text" id="r-2fa-verify-code" placeholder="Enter 6-digit code" maxlength="6" inputmode="numeric"',
+      '                        <input type="text" id="r-2fa-verify-code" placeholder="Enter 6-digit code" maxlength="6" inputmode="numeric" autocomplete="one-time-code"',
+      '                          oninput="var v=this.value.replace(/\\D/g,\'\').slice(0,6);if(this.value!==v)this.value=v;if(v.length===6)rVerify2FA();"',
       '                          style="width:100%;box-sizing:border-box;padding:11px 12px;margin-bottom:8px;background:rgba(255,255,255,0.05);border:1px solid var(--rc-border,#374151);color:#fff;border-radius:4px;outline:none;font-family:inherit;font-size:16px;text-align:center;letter-spacing:6px;">',
-      '                        <button onclick="rVerify2FA()" style="width:100%;padding:10px;background:rgba(217,119,87,0.12);border:1px solid rgba(217,119,87,0.35);color:var(--rc-cyan,#D97757);border-radius:4px;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;margin-bottom:6px;">CONFIRM &amp; ACTIVATE</button>',
+      '                        <div id="r-2fa-verify-status" style="min-height:14px;font-size:10px;color:#6b7280;margin-bottom:6px;letter-spacing:0.5px;"></div>',
       '                        <button onclick="rCancel2FA()" style="width:100%;padding:8px;background:none;border:1px solid var(--rc-border,#374151);color:#6b7280;border-radius:4px;cursor:pointer;font-size:10px;font-family:inherit;">Cancel</button>',
       '                    </div>',
       '                </div>',
@@ -13902,20 +13903,34 @@
     var codeEl = document.getElementById('r-2fa-verify-code');
     var code = (codeEl ? codeEl.value : '').replace(/\s/g, '');
     if (!code || code.length !== 6) { rToast('Enter the 6-digit code', 'warn'); return; }
+    if (window._r2faBusy) return;
+    window._r2faBusy = true;
+    var stEl = document.getElementById('r-2fa-verify-status');
+    if (stEl) stEl.textContent = 'Verifying…';
+    if (codeEl) codeEl.readOnly = true;
+    var fail = function (msg) {
+      window._r2faBusy = false;
+      if (stEl) stEl.textContent = '';
+      if (codeEl) { codeEl.readOnly = false; codeEl.value = ''; codeEl.focus(); }
+      rToast(msg, 'error');
+    };
     RS.supa.auth.mfa.challenge({ factorId: window._r2faEnrollId })
       .then(function (res) {
-        if (res.error) { rToast('Challenge error: ' + res.error.message, 'error'); return; }
+        if (res.error) { fail('Challenge error: ' + res.error.message); return; }
         return RS.supa.auth.mfa.verify({ factorId: window._r2faEnrollId, challengeId: res.data.id, code: code });
       }).then(function (res) {
         if (!res) return;
-        if (res.error) { rToast('Invalid code — ' + res.error.message, 'error'); return; }
+        if (res.error) { fail('Invalid code — ' + res.error.message); return; }
+        window._r2faBusy = false;
+        if (stEl) stEl.textContent = '';
+        if (codeEl) codeEl.readOnly = false;
         rToast('2FA activated! Use your authenticator app on next login.', 'success');
         var enrollEl = document.getElementById('r-2fa-enroll');
         if (enrollEl) enrollEl.style.display = 'none';
         if (codeEl) codeEl.value = '';
         window._r2faEnrollId = null;
         window.rLoad2FAStatus();
-      }).catch(function (e) { rToast('Error: ' + e.message, 'error'); });
+      }).catch(function (e) { fail('Error: ' + e.message); });
   };
 
   window.rCancel2FA = function () {
