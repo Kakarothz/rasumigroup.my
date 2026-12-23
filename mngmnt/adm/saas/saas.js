@@ -200,6 +200,14 @@
       shown.map(function (c) { return [c.id, c.name, c.plan_eff, c.vip_until, c.users, c.contact_email, c.phone, c.last_login, c.use30, c.active, c.created_at]; })); };
   }
   function openClient(id) { st.view = 'clients'; st.client = id; st.ctab = 'overview'; side(); render(); }
+  // 24/12/2026: the MOF field codes the client gave at sign-up step 2 (et_tenants.profile.mof_codes, comma list) or "Skipped"
+  function mofRow(p) {
+    p = p || {};
+    var codes = String(p.mof_codes || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var v = codes.length ? codes.map(function (c) { return '<span class="bd b-n" style="margin:0 4px 3px 0">' + esc(c) + '</span>'; }).join('')
+      : (p.mof_skipped ? 'Skipped at sign-up' : '—');
+    return '<b>MOF field codes</b><span>' + v + '</span>';
+  }
   async function vClient() {
     loading('CLIENT');
     var d = await get('client', { id: st.client }), t = d.tenant;
@@ -215,7 +223,7 @@
       var maxd = Math.max.apply(null, d.daily.map(function (x) { return x.n; }).concat([1]));
       body = '<div class="g2"><div class="pn"><h3>PROFILE</h3><div class="kv"><b>Plan</b><span>' + plan(t.plan_eff) + (t.plan === 'vip' ? ' until ' + dt(t.vip_until) : '') + '</span>' +
         '<b>Status</b><span>' + (t.active ? 'Active' : 'Disabled') + '</span><b>Contact</b><span>' + esc(t.contact_email || '—') + '</span><b>Phone</b><span>' + esc(t.phone || '—') + '</span>' +
-        '<b>Signed up</b><span>' + dt(t.created_at, true) + '</span><b>Workspace items</b><span>' + d.workspace + ' tenders followed</span><b>Note</b><span>' + esc(t.note || '—') + '</span></div></div>' +
+        '<b>Signed up</b><span>' + dt(t.created_at, true) + '</span><b>Workspace items</b><span>' + d.workspace + ' tenders followed</span>' + mofRow(t.profile) + '<b>Note</b><span>' + esc(t.note || '—') + '</span></div></div>' +
         '<div class="pn"><h3>USE · LAST 30 DAYS</h3><div class="mini">' + d.daily.map(function (x) { return '<div title="' + esc(x.d) + ': ' + x.n + '" style="height:' + Math.round(100 * x.n / maxd) + '%"></div>'; }).join('') +
         '</div><div class="note">' + d.usage.map(function (u) { return esc(u.action) + ' ' + u.n; }).join(' · ') + (d.usage.length ? '' : 'No use recorded yet.') + '</div></div></div>' +
         (internal ? '' : '<div class="pn"><h3>DANGER ZONE</h3><p class="sub2">Deleting removes the company, its users, their sessions, its workspace and its requests. It cannot be undone.</p><button class="btn r" id="sx-del">Delete client…</button></div>');
