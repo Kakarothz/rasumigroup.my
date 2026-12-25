@@ -349,8 +349,30 @@
     m.querySelectorAll('[data-af]').forEach(function (e) { e.onclick = function () { st.af = e.getAttribute('data-af'); vAudit().catch(fail); }; });
   }
 
+  /* ---------- profile: same photo + nickname as the Admin Console (admin_users.profile_img / nickname) ---------- */
+  function okImg(src) { return typeof src === 'string' && (/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/]+=*$/.test(src) || /^https:\/\//.test(src)); }
+  function setProfile(img, nick) {
+    if (okImg(img)) { var av = document.querySelector('#sx-prof .sx-av'); av.textContent = ''; var i = document.createElement('img'); i.src = img; i.alt = '';
+      i.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block'; av.style.padding = '0'; av.style.overflow = 'hidden'; av.appendChild(i); }
+    if (nick) $('sx-mail').textContent = nick;
+  }
+  function profile(email) {
+    try { setProfile(localStorage.getItem('rs_profile_img'), localStorage.getItem('rs_nickname')); } catch (e) { }
+    if (!email) return;
+    sb.from('admin_users').select('profile_img,nickname').eq('email', email).single().then(function (r) {
+      if (!r.error && r.data) setProfile(r.data.profile_img, r.data.nickname);
+    }, function () { });
+  }
+
   /* ---------- start ---------- */
+  function setMini(on) {
+    document.body.classList.toggle('sx-mini', on);
+    var b = $('sx-collapse'); b.title = on ? 'Expand menu' : 'Collapse menu'; b.setAttribute('aria-label', b.title);
+    try { localStorage.setItem('tr_side_mini', on ? '1' : '0'); } catch (e) { }
+  }
   async function start() {
+    try { if (localStorage.getItem('tr_side_mini') === '1') setMini(true); } catch (e) { }
+    $('sx-collapse').onclick = function () { setMini(!document.body.classList.contains('sx-mini')); };
     $('sx-prof').onclick = function (e) { e.stopPropagation(); $('sx-dd').classList.toggle('hidden'); };
     document.addEventListener('click', function () { $('sx-dd').classList.add('hidden'); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
@@ -359,6 +381,7 @@
     var s = (await sb.auth.getSession()).data.session;
     if (!s) { $('sx-side').innerHTML = ''; main('<div class="sx-lock"><h2>Sign in first</h2><p class="sub2">Training uses your Admin Console sign-in.</p><a class="btn p" href="../rasumi apps/">Open Admin Console</a></div>'); return; }
     $('sx-mail').textContent = s.user.email || '';
+    profile(s.user.email);
     try { await load(); } catch (e) {
       $('sx-side').innerHTML = ''; main('<div class="sx-lock"><h2>Super Admin only</h2><p class="sub2">' + esc(e.message) + '</p><a class="btn" href="../rasumi apps/">Back to Admin Console</a></div>'); return;
     }

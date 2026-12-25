@@ -14,5 +14,19 @@
 .sx-box .err { color: #be123c; font-size: 12px; min-height: 16px; }
 .sx-lock { text-align: center; padding: 60px 10px; }
 .tw td .btn + .btn { margin-left: 4px; }
+/* collapsible sidebar (same idea as the e-Tender portal): click the logo. Collapsed = only the R + menu icons.
+   Icons and the R keep the same size and the same place as when expanded; labels just disappear. */
+.sx-app { transition: grid-template-columns .18s ease; }
+.sx-logo { width: 100%; text-align: left; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
+.sx-logo .lg-clip { transition: width .18s ease; }
+.sx-nv { position: relative; }
+.sx-nav h6, .sx-nv .lbl, .sx-logo small, .sx-foot { white-space: nowrap; }
+body.sx-mini .sx-app { grid-template-columns: 66px minmax(0, 1fr); }
+body.sx-mini .sx-logo .lg-clip { width: 26px; }
+body.sx-mini .sx-logo small, body.sx-mini .sx-nav h6, body.sx-mini .sx-foot { visibility: hidden; }
+body.sx-mini .sx-nv { width: 42px; }
+body.sx-mini .sx-nv .lbl { display: none; }
+body.sx-mini .sx-nv .cnt { position: absolute; top: 0; right: -4px; padding: 1px 5px; font-size: 9px; }
+body.sx-mini .sx-nv.on { box-shadow: inset 3px 0 0 #e3b85a; }
 @media (max-width: 1100px) { .g2 { grid-template-columns: minmax(0, 1fr); } .rg { grid-template-columns: repeat(2, minmax(0, 1fr)); } .big3 { grid-row: auto; } }
 @media (max-width: 600px) { .rg { grid-template-columns: minmax(0, 1fr); } #sx-main { padding: 16px 12px 40px; } }
