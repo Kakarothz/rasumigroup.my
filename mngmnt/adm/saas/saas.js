@@ -545,6 +545,7 @@
     var s = (await sb.auth.getSession()).data.session;
     if (!s) { $('sx-side').innerHTML = ''; main('<div class="sx-lock"><h2>Sign in first</h2><p class="sub2">SaaS Clients uses your Admin Console sign-in.</p><a class="btn p" href="../rasumi apps/">Open Admin Console</a></div>'); return; }
     $('sx-mail').textContent = s.user.email || '';
+    if (window.AdmProfile) window.AdmProfile.init(sb, s.user.email);   // 25/12/2026: same photo, nickname and menu as the Admin Console
     try { st.settings = await get('settings'); } catch (e) {
       $('sx-side').innerHTML = ''; main('<div class="sx-lock"><h2>Super Admin only</h2><p class="sub2">' + esc(e.message) + '</p><a class="btn" href="../rasumi apps/">Back to Admin Console</a></div>'); return;
     }

@@ -22,7 +22,10 @@
 .sx-nv { position: relative; }
 .sx-nav h6, .sx-nv .lbl, .sx-logo small, .sx-foot { white-space: nowrap; }
 body.sx-mini .sx-app { grid-template-columns: 66px minmax(0, 1fr); }
-body.sx-mini .sx-logo .lg-clip { width: 26px; }
+/* rasumi_wordmark.png has no side margin (282x72, the R box is 0-66 px): never shift it left or the R is cut.
+   At 132 px wide the R box is 31 px, so the collapsed logo shows exactly the full R box. */
+.sx-logo .lg-clip img { margin-left: 0; }
+body.sx-mini .sx-logo .lg-clip { width: 31px; }
 body.sx-mini .sx-logo small, body.sx-mini .sx-nav h6, body.sx-mini .sx-foot { visibility: hidden; }
 body.sx-mini .sx-nv { width: 42px; }
 body.sx-mini .sx-nv .lbl { display: none; }

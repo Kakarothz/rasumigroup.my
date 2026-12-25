@@ -6,7 +6,8 @@
   <title>Training - Rasumi Admin Console</title>
   <link rel="icon" href="/mngmnt/adm/assets/favicon-admin.ico?v=2">
   <link rel="stylesheet" href="../saas/saas.css?v=4">
-  <link rel="stylesheet" href="training.css?v=2">
+  <link rel="stylesheet" href="training.css?v=3">
+  <link rel="stylesheet" href="../shared/profile_menu.css?v=1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
 <!-- 25/12/2026 Training (Finance AI): Claude connector for the Account team. Same shell as SaaS Clients.
@@ -26,18 +27,10 @@
         <div class="sx-crumb">Training<b id="sx-crumb">Dashboard</b></div>
         <div class="sx-search"><input id="sx-q" placeholder="Search trainee, e-mail or book…"></div>
         <span class="sp"></span>
-        <div class="sx-prof" id="sx-prof">
+        <div class="sx-prof" id="sx-prof" data-page="training">
           <div class="sx-av">SA</div>
           <div class="sx-who"><b>SUPER ADMIN</b><small id="sx-mail"></small></div>
-          <div class="sx-dd hidden" id="sx-dd">
-            <a href="../"><img src="../rasumi apps/assets/menu/main_menu.webp?v=1" alt="">MAIN MENU</a>
-            <div class="sep"></div>
-            <a href="../rasumi apps/"><img src="../rasumi apps/assets/menu/rasumi_apps.webp?v=2" alt="">RASUMI APPS</a>
-            <a href="../sales report/"><img src="../rasumi apps/assets/menu/sales_report.webp?v=1" alt="">SALES REPORT</a>
-            <a href="../camscanner/camscanner_admin/"><img src="../rasumi apps/assets/menu/camscanner.webp?v=2" alt="">CAMSCANNER ADMIN</a>
-            <a href="../saas/"><img src="../rasumi apps/assets/icons/app_users.webp" alt="">SAAS CLIENTS</a>
-            <a class="on" href="./"><img src="../rasumi apps/assets/menu/training.webp?v=1" alt="" onerror="this.onerror=null;this.src='../rasumi apps/assets/icons/admin_monitor/users.webp'">TRAINING</a>
-          </div>
+          <div class="sx-dd hidden" id="sx-dd"></div>
         </div>
       </div>
       <main id="sx-main"><div class="sx-empty"><span class="sx-spin"></span> Loading…</div></main>
@@ -45,6 +38,7 @@
   </div>
   <div class="sx-modal hidden" id="sx-modal"><div class="sx-box" id="sx-box"></div></div>
   <div class="sx-toast hidden" id="sx-toast"></div>
-  <script src="training.js?v=2"></script>
+  <script src="../shared/profile_menu.js?v=1"></script>
+  <script src="training.js?v=3"></script>
 </body>
 </html>

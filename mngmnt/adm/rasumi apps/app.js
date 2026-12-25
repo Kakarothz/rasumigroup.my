@@ -1245,6 +1245,11 @@
   // ── Enter / Exit ───────────────────────────────────────────
   window.enterRasumiMode = function () {
     injectHTML();
+    // 25/12/2026: "UPDATE PROFILE" from the Training / SaaS pages opens ../rasumi apps/#profile
+    if (location.hash === '#profile') {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+      setTimeout(function () { if (typeof window.rOpenProfile === 'function') window.rOpenProfile(); }, 1200);
+    }
 
     // Restore cached profile image + nickname immediately (prevents flash)
     try {
