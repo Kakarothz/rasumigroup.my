@@ -796,6 +796,8 @@
       '      <div class="dropdown-item" onclick="window.rOpenAgentOffice()"><img class="r-menu-ic" src="assets/menu/agent_office.webp?v=1" alt=""> AGENT OFFICE</div>',
       // 20/12/2026: SaaS Clients - e-Tender companies (Free / VIP), Super Admin only (checked in the database)
       '      <div class="dropdown-item" onclick="window.location.href=\'../saas/\'"><img class="r-menu-ic" src="assets/icons/app_users.webp" alt=""> SAAS CLIENTS</div>',
+      // 25/12/2026: Training - Finance AI connector for the Account team (own page), Super Admin only (checked in the database)
+      '      <div class="dropdown-item" onclick="window.location.href=\'../training/\'"><img class="r-menu-ic" src="assets/menu/training.webp?v=1" alt="" onerror="this.onerror=null;this.src=\'assets/icons/admin_monitor/users.webp\'"> TRAINING</div>',
       '      <div class="dropdown-sep"></div>',
       '      <div class="dropdown-item" id="r-menu-profile" onclick="window.rOpenProfile()"><img class="r-menu-ic" src="assets/menu/update_profile.webp?v=1" alt=""> UPDATE PROFILE</div>',
       '      <div class="dropdown-item" id="r-menu-settings" style="display:none" onclick="window.rOpenSettings()"><img class="r-menu-ic" src="assets/menu/settings.webp?v=1" alt=""> SETTINGS</div>',
