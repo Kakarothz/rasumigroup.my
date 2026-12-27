@@ -10,7 +10,7 @@
   var st = { view: 'dashboard', q: '', ov: null, audit: null, af: 'all' };
   var NAV = [
     ['OVERVIEW', [['dashboard', 'Dashboard', 'store_nav/dashboard']]],
-    ['PEOPLE', [['trainees', 'Trainees & links', 'admin_monitor/users'], ['access', 'Live access', 'store_nav/security']]],
+    ['PEOPLE', [['trainees', 'Personal links', 'admin_monitor/users'], ['access', 'Live access', 'store_nav/security']]],
     ['DATA', [['books', 'Books & documents', 'stock_alert/ac'], ['tools', 'Connector tools', 'admin_monitor/logs']]],
     ['CONTROL', [['audit', 'Audit log', 'admin_monitor/audit'], ['settings', 'Settings', 'apps/settings']]]
   ];
@@ -146,42 +146,94 @@
       '<button class="btn sm' + (on ? ' r' : '') + '" data-live="' + (on ? '0' : '1') + '">' + (on ? 'Turn off' : 'Turn on') + '</button></div>';
   }
 
+  /* shared training link: one link for everyone (staging only), no per-person setup */
+  function linkUrl() { var sh = st.ov.shared; return sh && sh.token ? st.ov.endpoint + sh.token : ''; }
+  var SETUP_MSG = function (url) { return 'Assalamualaikum semua. Untuk training AI for Finance & Accounting (Claude):\n\n' +
+    '1. Buka Claude Desktop (akaun Claude berbayar: Pro / Max / Team).\n' +
+    '2. Settings > Connectors > Add custom connector.\n' +
+    '3. Name: Rasumi Finance\n   URL: ' + url + '\n   Tekan Add / Save.\n' +
+    '4. Buka chat baru, tekan ikon + (atau Search and tools) dan pastikan Rasumi Finance ON.\n' +
+    '5. Taip: "Hai, saya <nama penuh>. Tunjuk akses saya di Rasumi Finance."\n\n' +
+    'Data adalah data sebenar syarikat. Semua kerja cipta dokumen hanya masuk ke book STAGING (latihan), bukan book sebenar.\n' +
+    'Link ini untuk staff Rasumi sahaja, jangan kongsi ke luar.'; };
+  var PROJECT_PROMPT = 'You are my finance assistant at Rasumi Medipharma Sdn Bhd (pharmacy group, Malaysia). Reply in Bahasa Melayu unless I write in English.\n' +
+    'Use the Rasumi Finance connector for every number. Never guess figures, codes or names; look them up.\n' +
+    'Start by asking my full name and call whoami with it.\n' +
+    'Main books: AED_FVKL (FV Kuala Lumpur), AED_FVL, AED_FVT, AED_FVG, AED_EP, AED_RSA. Training sandbox: AED_Staging_FVKL.\n' +
+    'Our biggest debtor is JHEV (Jabatan Hal Ehwal Veteran, 1-2-J001); claims go through VIMS / VIBES.\n' +
+    'When you create a document, use the staging book, show me the full details first and wait for my yes.\n' +
+    'For reports: give a short summary first, then a table, and say the date range and book you used.\n' +
+    'If something needs a live book, tell me to ask IT; do not work around it.';
+  function copy(text, msg) { navigator.clipboard.writeText(text).then(function () { toast(msg || 'Copied.'); }, function () { toast('Copy failed: select the text and copy it.', true); }); }
+  function linkPanel() {
+    var url = linkUrl(), sh = st.ov.shared || {};
+    if (!url) return '<div class="pn"><h3>Training link (for everyone)</h3><p class="sub2">One link for all trainees: no names to add, writes go to staging only.</p><div class="acts" style="justify-content:flex-start"><button class="btn p" id="t-mklink">Create training link</button></div></div>';
+    return '<div class="pn"><h3>Training link (for everyone)<span class="sp"></span><span class="bd ' + (sh.active ? 'b-ok">ACTIVE' : 'b-e">OFF') + '</span></h3>' +
+      '<div class="url">' + esc(url) + '</div><div class="note">Works for everyone in the training, no names to add. Always writes to staging only. Valid until ' + dt(sh.expires_at) + '. Last used: ' + esc(ago(sh.last_used_at)) + '.</div>' +
+      '<div class="acts" style="justify-content:flex-start"><button class="btn p" id="t-cplink">Copy link</button><button class="btn" id="t-cpmsg">Copy message for staff</button><button class="btn" id="t-cpprompt">Copy Claude instructions</button><span class="sp"></span><button class="btn r" id="t-newlink">New link</button></div></div>';
+  }
+  function wireLink() {
+    var u = linkUrl();
+    if ($('t-mklink')) $('t-mklink').onclick = function () { quick(function () { return call('SHARED_LINK', {}); }, 'Training link created.'); };
+    if ($('t-cplink')) $('t-cplink').onclick = function () { copy(u, 'Link copied.'); };
+    if ($('t-cpmsg')) $('t-cpmsg').onclick = function () { copy(SETUP_MSG(u), 'Message copied. Paste it to the Account WhatsApp group or e-mail.'); };
+    if ($('t-cpprompt')) $('t-cpprompt').onclick = function () { copy(PROJECT_PROMPT, 'Instructions copied. Paste into Claude: Projects › New project › Instructions.'); };
+    if ($('t-newlink')) $('t-newlink').onclick = function () { confirmBox('New training link', 'The current link stops working at once. Everyone must replace it in Claude Desktop.', 'Make new link', function () { return call('SHARED_LINK', {}); }, true); };
+  }
+  function readiness() {
+    var o = st.ov, s = o.stats || {}, tr = (o.settings && o.settings.training) || {}, exp = +tr.expected || 7, seen = s.trainees_seen || 0;
+    var stg = (o.books || []).filter(function (b) { return b.mode === 'staging' && b.ready; }).map(function (b) { return b.book; });
+    var srv = s.bridge_seen && (Date.now() - new Date(s.bridge_seen)) < 15 * 60000;
+    var it = [
+      [true, 'Claude connector live (' + (s.tools || 25) + ' tools)', 'OK'],
+      [!!linkUrl(), 'Training link ready', linkUrl() ? 'OK' : 'Create it'],
+      [stg.length > 0, 'Staging book ' + (stg.join(', ') || 'not set'), stg.length ? 'OK' : 'Missing'],
+      [srv, 'AutoCount server online (creates staging documents)', srv ? 'OK' : 'Offline since ' + (s.bridge_seen ? dt(s.bridge_seen, true) : '—')],
+      [!!s.gl_ready, 'GL data for financial statements (TB, P&L, BS)', s.gl_ready ? 'OK' : 'Needs server'],
+      [seen >= exp, 'Trainees connected from Claude Desktop (laptop + paid Claude)', seen + ' / ' + exp]
+    ];
+    var sig = tr.signals || {};
+    Object.keys(sig).forEach(function (k) { var x = sig[k]; it.push([!!x.done, x.label, x.done ? 'Done' + (x.at ? ' ' + dt(x.at) : '') : (x.note || 'Watching e-mail'), x.src]); });
+    (tr.checklist || []).forEach(function (c) { it.push([!!c.done, c.label, c.done ? 'Done' : 'To do']); });
+    return '<div class="pn"><h3>Training readiness<span class="sp"></span><span class="sub2" style="font-weight:500;font-size:11px">updates by itself</span></h3>' + it.map(function (c) {
+      return '<div class="ck" title="' + esc(c[3] || '') + '">' + img(c[0] ? 'ui/check' : 'ui/warning', 18) + '<span>' + esc(c[1]) + '</span><span class="sp"></span><span class="bd ' + (c[0] ? 'b-ok' : 'b-w') + '">' + esc(c[2]) + '</span></div>';
+    }).join('') + '<div class="note">E-mail items are checked every morning from account@ (forwarded to it@).</div></div>';
+  }
+
   function vDash() {
-    var o = st.ov, s = o.stats || {}, staff = o.staff || [], tr = (o.settings && o.settings.training) || {};
-    var withLink = staff.filter(function (x) { return x.active && x.has_token; }), used = withLink.filter(function (x) { return x.last_used_at; });
+    var o = st.ov, s = o.stats || {}, tr = (o.settings && o.settings.training) || {};
+    var exp = +tr.expected || 7, seen = s.trainees_seen || 0, names = s.trainee_names || [];
     var pend = (o.requests || []).filter(function (r) { return r.status === 'pending'; });
     var days = tr.start ? Math.ceil((new Date(tr.start + 'T00:00:00') - new Date()) / 864e5) : null;
-    var pc = staff.length ? Math.round(100 * used.length / staff.length) : 0;
+    var pc = Math.min(100, Math.round(100 * seen / exp));
     var R = function (icon, lab, v, sub, p, col, go) {
       return '<div class="t3 click" data-go="' + go + '"><div class="ring">' + ring(p, col, 64, 7) + img(icon, 32).replace('style="', 'style="position:absolute;inset:16px;') + '</div>' +
         '<div class="txt"><div class="lab">' + esc(lab) + '</div><div class="v">' + v + '</div><div class="s">' + esc(sub) + '</div></div></div>';
     };
     var h = '<div class="sx-hello"><h1>Finance AI Training</h1><p>' + esc([tr.title, tr.dates, tr.vendor].filter(Boolean).join(' · ')) +
       (days != null ? ' · ' + (days > 0 ? days + ' days to go' : days === 0 ? 'today' : 'done') : '') + '</p><span style="flex:1"></span>' +
-      '<button class="btn" id="t-ref">' + img('ui/update') + 'Refresh</button><button class="btn p" id="t-add">Add trainee</button></div>';
-    h += '<div class="rg"><div class="t3 big3 click" data-go="trainees"><div class="txt"><div class="lab">Trainees connected</div><div class="v">' + used.length + ' / ' + staff.length + '</div></div>' +
-      '<div class="ring">' + ring(pc, '#c21aa8', 160, 14) + '<div class="c"><div><b>' + pc + '%</b>have used their link</div></div></div>' +
-      '<div class="ft"><span>' + (withLink.length - used.length) + ' not used yet</span><span>' + staff.filter(function (x) { return x.active && !x.has_token; }).length + ' without link</span></div></div>' +
-      R('admin_monitor/users', 'Used in 24 h', s.used24 || 0, 'of ' + staff.length + ' trainees', staff.length ? 100 * (s.used24 || 0) / staff.length : 0, '#14b8a6', 'trainees') +
+      '<button class="btn" id="t-ref">' + img('ui/update') + 'Refresh</button>' + (linkUrl() ? '<button class="btn p" id="t-cplink2">Copy training link</button>' : '<button class="btn p" id="t-mklink">Create training link</button>') + '</div>';
+    h += '<div class="rg"><div class="t3 big3 click" data-go="tools"><div class="txt"><div class="lab">Trainees connected</div><div class="v">' + seen + ' / ' + exp + '</div></div>' +
+      '<div class="ring">' + ring(pc, '#c21aa8', 160, 14) + '<div class="c"><div><b>' + pc + '%</b>said hello in Claude</div></div></div>' +
+      '<div class="ft"><span>' + (names.length ? esc(names.slice(0, 3).map(function (n) { return n.name.split(' ')[0]; }).join(', ')) + (names.length > 3 ? ' +' + (names.length - 3) : '') : 'nobody yet') + '</span><span>' + Math.max(0, exp - seen) + ' to go</span></div></div>' +
+      R('admin_monitor/users', 'Used in 24 h', s.used24 ? (names.filter(function (n) { return Date.now() - new Date(n.last) < 864e5; }).length || s.used24) : 0, 'trainees active today', 100 * Math.min(1, (names.filter(function (n) { return Date.now() - new Date(n.last) < 864e5; }).length) / exp), '#14b8a6', 'audit') +
       R('stock_alert/ac', 'Staging documents', s.writes24 || 0, 'last 24 h', Math.min(100, (s.writes24 || 0) * 5), '#7c3aed', 'audit') +
       R('store_nav/security', 'Live access requests', pend.length, pend.length ? 'waiting for you' : 'nothing waiting', pend.length ? 100 : 0, '#e2456b', 'access') +
       R('admin_monitor/audit', 'Connector calls', s.calls24 || 0, 'last 24 h · ' + (s.errors24 || 0) + ' errors', s.calls24 ? 100 - Math.min(100, 100 * (s.errors24 || 0) / s.calls24) : 0, '#f59e0b', 'audit') + '</div>';
-    var stg = (o.books || []).filter(function (b) { return b.mode === 'staging' && b.ready; }).map(function (b) { return b.book; });
-    var auto = [['ui/check', 'Claude connector live (' + (s.tools || 25) + ' tools)', 'OK', 'b-ok'],
-      [stg.length ? 'ui/check' : 'ui/warning', 'Staging book' + (stg.length > 1 ? 's ' : ' ') + (stg.join(', ') || 'not set'), stg.length ? 'OK' : 'Missing', stg.length ? 'b-ok' : 'b-e'],
-      [s.gl_ready ? 'ui/check' : 'ui/warning', 'GL data for financial statements (TB, P&L, BS)', s.gl_ready ? 'OK' : 'Needs server', s.gl_ready ? 'b-ok' : 'b-w']];
-    var man = (tr.checklist || []).map(function (c, i) { return '<div class="ck"><input type="checkbox" data-ck="' + i + '"' + (c.done ? ' checked' : '') + '><span>' + esc(c.label) + '</span><span class="sp"></span><span class="bd ' + (c.done ? 'b-ok">Done' : 'b-w">To do') + '</span></div>'; }).join('');
-    h += '<div class="g2"><div class="pn"><h3>Trainees<span class="sp"></span><a href="#" data-go="trainees">View all →</a></h3>' + staffRows(staff.filter(function (x) { return matchQ(x.name, x.email, x.branch); }).slice(0, 10), true) + '</div>' +
-      '<div><div class="pn"><h3>Live access requests</h3>' + reqRows(pend) + liveBox() + '</div>' +
-      '<div class="pn"><h3>Training readiness</h3>' + auto.map(function (c) { return '<div class="ck">' + img(c[0], 18) + '<span>' + esc(c[1]) + '</span><span class="sp"></span><span class="bd ' + c[3] + '">' + c[2] + '</span></div>'; }).join('') + man + '</div></div></div>';
+    var nm = names.filter(function (n) { return matchQ(n.name); });
+    h += '<div class="g2"><div>' + linkPanel() + '<div class="pn"><h3>Who has connected</h3>' + (nm.length ? '<div class="tw"><table><thead><tr><th>NAME (AS TOLD TO CLAUDE)</th><th>LAST USED</th></tr></thead><tbody>' +
+        nm.map(function (n) { return '<tr><td><div class="co"><span class="lgc" style="background:linear-gradient(135deg,#c21aa8,#7c3aed)">' + esc(initials(n.name)) + '</span><b>' + esc(n.name) + '</b></div></td><td>' + esc(ago(n.last)) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<div class="sx-empty">Nobody yet. Send the training link to the Account team (Copy message for staff).</div>') + '</div></div>' +
+      '<div><div class="pn"><h3>Live access requests</h3>' + reqRows(pend) + liveBox() + '</div>' + readiness() + '</div></div>';
     main(h);
-    $('t-ref').onclick = refresh; $('t-add').onclick = addTrainee;
+    $('t-ref').onclick = refresh; if ($('t-cplink2')) $('t-cplink2').onclick = function () { copy(linkUrl(), 'Link copied.'); };
+    wireLink();
   }
 
   function vTrainees() {
-    var list = (st.ov.staff || []).filter(function (x) { return matchQ(x.name, x.email, x.branch); });
-    main(hd('Trainees & links', list.length + ' trainee' + (list.length === 1 ? '' : 's'), '<button class="btn p" id="t-add">Add trainee</button>') +
-      '<div class="pn">' + staffRows(list, false) + '<div class="note">The link is the trainee\'s personal Claude connector URL. It is shown once; the database keeps only a fingerprint. New link stops the old one at once.</div></div>');
+    var list = (st.ov.staff || []).filter(function (x) { return x.email !== 'training-shared@rasumi.com.my' && matchQ(x.name, x.email, x.branch); });
+    main(hd('Personal links', 'only needed after training, for staff who will work in live books', '<button class="btn" id="t-add">Add person</button>') +
+      '<div class="pn">' + staffRows(list, false) + '<div class="note">For the training itself use the one training link (Dashboard or Connector tools): nobody needs to be added. A personal link is shown once; New link stops the old one at once.</div></div>');
     $('t-add').onclick = addTrainee;
   }
 
@@ -217,17 +269,18 @@
   }
 
   function vTools() {
-    main(hd('Connector tools', TOOLS.length + ' tools · server ' + (st.ov.endpoint || '').replace(/\/$/, '')) +
+    main(hd('Connector tools', TOOLS.length + ' tools · server ' + (st.ov.endpoint || '').replace(/\/$/, '')) + linkPanel() +
       '<div class="g2"><div class="pn"><h3>Tools Claude can use</h3><div class="tw"><table><thead><tr><th>TOOL</th><th>WHAT IT DOES</th><th>TYPE</th></tr></thead><tbody>' +
       TOOLS.filter(function (t) { return matchQ(t[0], t[1]); }).map(function (t) {
         var w = /^(ac_submit|request_live_access)$/.test(t[0]);
         return '<tr><td class="mono">' + t[0] + '</td><td>' + esc(t[1]) + '</td><td>' + (w ? '<span class="bd b-w">WRITE</span>' : '<span class="bd b-n">READ</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div></div>' +
-      '<div class="pn"><h3>Set up on a trainee\'s PC</h3><ol class="steps"><li>Trainee needs Claude Pro, Max or Team.</li><li>Trainees & links › Create link, copy it.</li>' +
+      '<div class="pn"><h3>Set up on a trainee\'s PC</h3><ol class="steps"><li>Trainee needs Claude Pro, Max or Team.</li><li>Copy the training link above (or send "Copy message for staff").</li>' +
       '<li>Claude Desktop › Settings › Connectors › Add custom connector.</li><li>Name: <b>Rasumi Finance</b>, URL: the link. Save.</li>' +
-      '<li>New chat › turn on Rasumi Finance › ask <i>"whoami on Rasumi Finance"</i>.</li></ol>' +
+      '<li>New chat › turn on Rasumi Finance › say <i>"Hai, saya &lt;nama&gt;. Tunjuk akses saya."</i></li><li>Optional: Claude › Projects › New project › paste "Copy Claude instructions".</li></ol>' +
       '<h3 style="margin-top:16px">Rules Claude follows</h3><ol class="steps"><li>Reads every book; data is real.</li><li>Writes only to staging unless IT opened the live book.</li>' +
       '<li>Locked live book: Claude tells the trainee to ask IT and can send the request.</li><li>Shows the full payload and waits for a yes before creating.</li><li>Never deletes; mistakes are cancelled in AutoCount.</li></ol></div></div>');
+    wireLink();
   }
 
   async function vAudit() {
@@ -249,8 +302,9 @@
       '<div class="fl"><label>TITLE</label><input class="in" id="f-ti" value="' + esc(tr.title || '') + '"></div>' +
       '<div class="row2"><div class="fl"><label>DATES (SHOWN)</label><input class="in" id="f-da" value="' + esc(tr.dates || '') + '"></div>' +
       '<div class="fl"><label>FIRST DAY</label><input class="in" type="date" id="f-st" value="' + esc(tr.start || '') + '"></div></div>' +
-      '<div class="fl"><label>TRAINER / VENDOR</label><input class="in" id="f-ve" value="' + esc(tr.vendor || '') + '"></div>' +
-      '<div class="fl"><label>CHECKLIST (ONE ITEM PER LINE)</label><textarea class="in" id="f-ck">' + esc((tr.checklist || []).map(function (c) { return c.label; }).join('\n')) + '</textarea></div></div>' +
+      '<div class="row2"><div class="fl"><label>TRAINER / VENDOR</label><input class="in" id="f-ve" value="' + esc(tr.vendor || '') + '"></div>' +
+      '<div class="fl"><label>EXPECTED TRAINEES</label><input class="in" type="number" min="1" max="50" id="f-ex" value="' + esc(tr.expected || 7) + '"></div></div>' +
+      '<div class="fl"><label>EXTRA CHECKLIST ITEMS (OPTIONAL, ONE PER LINE)</label><textarea class="in" id="f-ck">' + esc((tr.checklist || []).map(function (c) { return c.label; }).join('\n')) + '</textarea></div></div>' +
       '<div class="pn"><h3>Connector</h3><div class="fl"><label>IT CONTACT (CLAUDE TELLS TRAINEES TO ASK)</label><input class="in" id="f-it" value="' + esc(s.it_contact || '') + '"></div>' +
       '<div class="fl"><label>DOCUMENTS PER TRAINEE PER DAY</label><input class="in" type="number" min="1" max="5000" id="f-dl" value="' + esc(s.daily_write_limit || 300) + '"></div>' +
       '<div class="note">Live writes are switched on and off in Live access.</div></div></div>' +
@@ -260,7 +314,7 @@
       var ck = $('f-ck').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (l) { return { label: l, done: !!old[l] }; });
       try {
         await call('SETTINGS_SET', { it_contact: $('f-it').value.trim(), daily_write_limit: parseInt($('f-dl').value, 10) || 300,
-          training: { title: $('f-ti').value.trim(), dates: $('f-da').value.trim(), start: $('f-st').value, vendor: $('f-ve').value.trim(), checklist: ck } });
+          training: Object.assign({}, tr, { title: $('f-ti').value.trim(), dates: $('f-da').value.trim(), start: $('f-st').value, vendor: $('f-ve').value.trim(), expected: parseInt($('f-ex').value, 10) || 7, checklist: ck }) });
         await load(); toast('Settings saved.'); vSettings();
       } catch (e) { toast(e.message, true); }
     };
