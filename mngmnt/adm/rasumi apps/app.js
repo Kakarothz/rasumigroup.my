@@ -769,7 +769,7 @@
       '  </div>',
       '  <div class="nav-search">',
       '    <i class="fa-solid fa-magnifying-glass"></i>',
-      '    <input type="text" id="r-tb-search-inp" placeholder="Search devices…" oninput="rGlobalSearch(this.value)">',
+      '    <input type="text" id="r-tb-search-inp" name="r-tb-q" placeholder="Search devices…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore oninput="rGlobalSearch(this.value)">',
       '    <span class="hotkey">Ctrl + K</span>',
       '  </div>',
       '  <div class="nav-actions">',
@@ -16473,3 +16473,18 @@ function _ocrCell(d) {
   return old ? '<span style="color:#fbbf24" title="Older than ' + esc2(min) + ': the PC is asked to update">' + esc2(v) + ' · update</span>'
              : '<span style="color:#4ade80">' + esc2(v) + '</span>';
 }
+
+/* 28/12/2026 owner: Chrome must not fill a saved e-mail into the top search box. autocomplete="off" on the input, and any value that
+   appears without a key press (browser autofill) is cleared in the first seconds after the page opens. */
+(function () {
+  const guard = () => {
+    const el = document.getElementById('r-tb-search-inp'); if (!el || el.dataset.afGuard) return !!el;
+    el.dataset.afGuard = '1'; el.addEventListener('keydown', () => { el.dataset.typed = '1'; });
+    let n = 0; const iv = setInterval(() => {
+      if (!el.dataset.typed && el.value) { el.value = ''; try { rGlobalSearch(''); } catch (e) { } }
+      if (++n >= 12 || el.dataset.typed) clearInterval(iv);
+    }, 250);
+    return true;
+  };
+  if (!guard()) { const mo = new MutationObserver(() => { if (guard()) mo.disconnect(); }); mo.observe(document.documentElement, { childList: true, subtree: true }); }
+})();
