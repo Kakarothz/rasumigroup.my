@@ -798,6 +798,8 @@
       '      <div class="dropdown-item" onclick="window.location.href=\'../saas/\'"><img class="r-menu-ic" src="assets/icons/app_users.webp" alt=""> SAAS CLIENTS</div>',
       // 25/12/2026: Training - Finance AI connector for the Account team (own page), Super Admin only (checked in the database)
       '      <div class="dropdown-item" onclick="window.location.href=\'../training/\'"><img class="r-menu-ic" src="assets/menu/training.webp?v=1" alt="" onerror="this.onerror=null;this.src=\'assets/icons/admin_monitor/users.webp\'"> TRAINING</div>',
+      // 28/12/2026: Meetings - every staff member's meetings + AI minutes (own page), Super Admin only (checked in the database)
+      '      <div class="dropdown-item" onclick="window.location.href=\'../meetings/\'"><img class="r-menu-ic" src="assets/menu/meetings.webp?v=1" alt=""> MEETINGS</div>',
       '      <div class="dropdown-sep"></div>',
       '      <div class="dropdown-item" id="r-menu-profile" onclick="window.rOpenProfile()"><img class="r-menu-ic" src="assets/menu/update_profile.webp?v=1" alt=""> UPDATE PROFILE</div>',
       '      <div class="dropdown-item" id="r-menu-settings" style="display:none" onclick="window.rOpenSettings()"><img class="r-menu-ic" src="assets/menu/settings.webp?v=1" alt=""> SETTINGS</div>',
@@ -14109,7 +14111,7 @@
   };
 
   // ── Hospital Users Management ──────────────────────────────────
-  var _HOSPITAL_APPS = ['Scanify', 'Renamer HQ', 'FV Branch', 'PDF Splitter', 'PDF Studio', 'Quick Rename', 'Vibes Automation', 'Store Mngmnt', 'PO Auto Email', 'Doc Assembler', 'Tender'];   // Tender (28/11/2026): Tender dashboard + e-Tender portal, off for everyone except Super Admin
+  var _HOSPITAL_APPS = ['Scanify', 'Renamer HQ', 'FV Branch', 'PDF Splitter', 'PDF Studio', 'Quick Rename', 'Vibes Automation', 'Store Mngmnt', 'PO Auto Email', 'Doc Assembler', 'Tender', 'Meetings'];   // Meetings (28/12/2026): meeting recorder + AI minutes. Tender (28/11/2026): Tender dashboard + e-Tender portal, off for everyone except Super Admin
   // Not an app: a PO Auto Email option (chip arrow) - create POs / suppliers / items in the live AutoCount books.
   // Saved inside allowed_apps like the apps, so the desktop app reads it with check_permission('AutoCount PO').
   var _AC_PO_PERM = 'AutoCount PO';

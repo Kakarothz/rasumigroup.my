@@ -12,7 +12,8 @@
     ['sentinel', 'RASUMI SENTINEL', 'assets/menu/sentinel.webp?v=1', 'fn:sentinel'],
     ['agent', 'AGENT OFFICE', 'assets/menu/agent_office.webp?v=1', 'fn:agent'],
     ['saas', 'SAAS CLIENTS', 'assets/icons/app_users.webp', '../saas/'],
-    ['training', 'TRAINING', 'assets/menu/training.webp?v=1', '../training/', 1],
+    ['training', 'TRAINING', 'assets/menu/training.webp?v=1', '../training/'],
+    ['meetings', 'MEETINGS', 'assets/menu/meetings.webp?v=1', '../meetings/', 1],
     ['profile', 'UPDATE PROFILE', 'assets/menu/update_profile.webp?v=1', BASE + '#profile'],
     ['logout', 'LOG OUT', 'assets/menu/log_out.webp?v=1', 'fn:logout']
   ];

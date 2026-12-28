@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meetings - Rasumi Admin Console</title>
+  <link rel="icon" href="/mngmnt/adm/assets/favicon-admin.ico?v=2">
+  <link rel="stylesheet" href="../saas/saas.css?v=4">
+  <link rel="stylesheet" href="meetings.css?v=1">
+  <link rel="stylesheet" href="../shared/profile_menu.css?v=1">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+<!-- 28/12/2026 Meetings (Rasumi Apps meeting recorder + AI minutes): monitor and manage every staff member's meetings.
+     Same shell as Training / SaaS Clients. Super Admin of the Admin Console only: every read and change goes through
+     admin_mt(action, data), which checks _is_admin_console_superadmin() in the database.
+     Restricted (BOD) meetings never reach the cloud, so they are not listed here. -->
+<body>
+  <div class="sx-app">
+    <aside class="sx-side">
+      <button class="sx-logo" id="sx-collapse" type="button" title="Collapse menu" aria-label="Collapse menu">
+        <span class="lg-clip"><img src="../rasumi apps/assets/rasumi_wordmark.png?v=1" alt="Rasumi" draggable="false"></span><small>MEETINGS</small>
+      </button>
+      <nav class="sx-nav" id="sx-side"></nav>
+      <div class="sx-foot">Meetings<br><b>Admin Console</b> · Super Admin</div>
+    </aside>
+    <div class="sx-page">
+      <div class="sx-top">
+        <div class="sx-crumb">Meetings<b id="sx-crumb">Dashboard</b></div>
+        <div class="sx-search"><input id="sx-q" placeholder="Search meeting, chair or staff…"></div>
+        <span class="sp"></span>
+        <div class="sx-prof" id="sx-prof" data-page="meetings">
+          <div class="sx-av">SA</div>
+          <div class="sx-who"><b>SUPER ADMIN</b><small id="sx-mail"></small></div>
+          <div class="sx-dd hidden" id="sx-dd"></div>
+        </div>
+      </div>
+      <main id="sx-main"><div class="sx-empty"><span class="sx-spin"></span> Loading…</div></main>
+    </div>
+  </div>
+  <div class="sx-modal hidden" id="sx-modal"><div class="sx-box" id="sx-box"></div></div>
+  <div class="sx-toast hidden" id="sx-toast"></div>
+  <script src="../shared/profile_menu.js?v=2"></script>
+  <script src="meetings.js?v=1"></script>
+</body>
+</html>

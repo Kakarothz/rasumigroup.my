@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var APPS = ['Quick Rename', 'PDF Studio', 'Scanify', 'PDF Splitter', 'Renamer HQ', 'FV Branch', 'Doc Assembler', 'Vibes Automation',
-    'Store Mngmnt', 'PO Auto Email', 'AutoCount PO', 'Tender'];
+    'Store Mngmnt', 'PO Auto Email', 'AutoCount PO', 'Tender', 'Meetings'];
   var BRANCHES = ['HQ', 'FVKL', 'FVT', 'FVL', 'FVG', 'RSA', 'TNB', 'ALL'];
   var STAGES = [
     ['invited', 'Invited', 'fa-envelope'], ['opened', 'Opened link', 'fa-envelope-open'], ['downloaded', 'Downloaded', 'fa-download'],
