@@ -798,8 +798,6 @@
       '      <div class="dropdown-item" onclick="window.location.href=\'../saas/\'"><img class="r-menu-ic" src="assets/icons/app_users.webp" alt=""> SAAS CLIENTS</div>',
       // 25/12/2026: Training - Finance AI connector for the Account team (own page), Super Admin only (checked in the database)
       '      <div class="dropdown-item" onclick="window.location.href=\'../training/\'"><img class="r-menu-ic" src="assets/menu/training.webp?v=1" alt="" onerror="this.onerror=null;this.src=\'assets/icons/admin_monitor/users.webp\'"> TRAINING</div>',
-      // 28/12/2026: Meetings - every staff member's meetings + AI minutes (own page), Super Admin only (checked in the database)
-      '      <div class="dropdown-item" onclick="window.location.href=\'../meetings/\'"><img class="r-menu-ic" src="assets/menu/meetings.webp?v=1" alt=""> MEETINGS</div>',
       '      <div class="dropdown-sep"></div>',
       '      <div class="dropdown-item" id="r-menu-profile" onclick="window.rOpenProfile()"><img class="r-menu-ic" src="assets/menu/update_profile.webp?v=1" alt=""> UPDATE PROFILE</div>',
       '      <div class="dropdown-item" id="r-menu-settings" style="display:none" onclick="window.rOpenSettings()"><img class="r-menu-ic" src="assets/menu/settings.webp?v=1" alt=""> SETTINGS</div>',
@@ -3464,8 +3462,8 @@
     '<rect x="4" y="3.5" width="16" height="5.2" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="9.4" width="16" height="5.2" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="15.3" width="16" height="5.2" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7.6" cy="6.1" r=".9" fill="currentColor"/><circle cx="7.6" cy="12" r=".9" fill="currentColor"/><circle cx="7.6" cy="17.9" r=".9" fill="currentColor"/>'
   ];
   // Vector Neon card (viewBox 260x112 = same height as the old dashboard cards). Pure SVG: HD at any DPI, ~2 KB.
-  function neonCardSvg(id, c) {
-    var col = c.main, hi = c.hi, uid = 'nc' + id;
+  function neonCardSvg(id, c, icon, uidKey) {   // icon / uidKey: optional (other pages, e.g. Meetings, pass their own icon)
+    var col = c.main, hi = c.hi, uid = 'nc' + (uidKey || id);
     return '' +
     '<svg class="nc-svg" viewBox="0 0 260 112" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
     '<defs>' +
@@ -3496,16 +3494,12 @@
       // diagonal edge lower-right
       '<path d="M150 112 L 270 60" stroke="#fff" stroke-opacity=".55" stroke-width=".9" fill="none"/>' +
     '</g>' +
-    // neon wave + node
-    '<g filter="url(#g' + uid + ')">' +
-      '<path d="M14 90 C 20 80, 28 80, 34 88 S 48 100, 58 90 S 76 78, 92 88 S 118 98, 140 86 S 176 74, 206 80" fill="none" stroke="url(#wv' + uid + ')" stroke-width="2.2" stroke-linecap="round"/>' +
-      '<circle cx="212" cy="80" r="3.6" fill="none" stroke="' + hi + '" stroke-width="1.8"/>' +
-    '</g>' +
+    // 28/12/2026 owner: no wave line inside the card (Dashboard + Meetings)
     // ring + disc
     '<circle cx="210" cy="44" r="24" fill="none" stroke="' + col + '" stroke-width="5" opacity=".5" filter="url(#gb' + uid + ')"/>' +
     '<circle cx="210" cy="44" r="21.5" fill="#04060b" stroke="' + col + '" stroke-width="4" filter="url(#gs' + uid + ')"/>' +
     '<circle cx="210" cy="44" r="18.3" fill="none" stroke="' + hi + '" stroke-opacity=".55" stroke-width=".8"/>' +
-    '<svg x="198" y="32" width="24" height="24" viewBox="0 0 24 24" style="color:' + hi + '" filter="url(#gs' + uid + ')">' + NEON_ICONS[id - 1] + '</svg>' +
+    '<svg x="198" y="32" width="24" height="24" viewBox="0 0 24 24" style="color:' + hi + '" filter="url(#gs' + uid + ')">' + (icon || NEON_ICONS[id - 1]) + '</svg>' +
     // border
     '<rect x="4" y="4" width="252" height="104" rx="15" fill="none" stroke="' + col + '" stroke-width="2" filter="url(#gs' + uid + ')"/>' +
     '<rect x="6.2" y="6.2" width="247.6" height="99.6" rx="13" fill="none" stroke="' + hi + '" stroke-opacity=".35" stroke-width=".8"/>' +
@@ -3531,6 +3525,13 @@
       '<div class="r-metric-sub">' + (sub || '') + '</div>' +
       '</div></div>';
   }
+
+  // 28/12/2026: the same neon card for other Admin Console pages (noc_meetings.js). n = colour 1-6, icon = 24x24 line SVG.
+  window.rNeonCard = function (n, val, lbl, sub, icon, attrs, key) {
+    var dim = (parseInt(val, 10) || 0) === 0 ? ' dim' : '';
+    return '<div class="r-neon n' + n + dim + '"' + (attrs || '') + '>' + neonCardSvg(n, NEON[n - 1], icon, key || ('x' + n)) +
+      '<div class="r-neon-t"><div class="r-metric-label">' + lbl + '</div><div class="r-metric-val">' + val + '</div><div class="r-metric-sub">' + (sub || '') + '</div></div></div>';
+  };
 
   // Patch a single metric card value/sub in-place without rebuilding the DOM
   function _patchMetric(mid, val, sub, lbl) {

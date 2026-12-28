@@ -15,6 +15,10 @@
       tabs: [['r-po-auto-email', 'PO Auto Email', 'img:apps/po_mailer']] },
     { id: 'tender', icon: 'fa-gavel', img: 'apps/tender', label: 'e-Tender', hint: 'Sources, scans, profile, documents',
       tabs: [['r-etender', 'e-Tender', 'img:apps/tender']] },
+    /* 28/12/2026: Rasumi Apps "Meetings" app - every staff member's meetings, AI minutes, action items (pages in noc_meetings.js) */
+    { id: 'meetings', icon: 'fa-people-group', img: 'apps/meetings', label: 'Meetings', hint: 'Meetings recorded in Rasumi Apps, AI minutes, action items, staff access, audit', superadmin: true,
+      tabs: [['r-mt-overview', 'Overview', 'img:admin_monitor/house'], ['r-mt-list', 'All meetings', 'img:admin_monitor/logs'], ['r-mt-items', 'Action items', 'img:admin_monitor/audit'],
+             ['r-mt-users', 'Staff with access', 'img:admin_monitor/users'], ['r-mt-audit', 'Audit log', 'img:store_nav/security']] },
     { id: 'store', icon: 'fa-store', img: 'apps/store', label: 'Store & Sales', hint: 'Store Portal automation, Daily Sales report, Special Request, Activity Trail',
       tabs: [['r-store', 'Store Portal', 'img:apps/store'], ['r-dsr', 'Daily Sales', 'img:exec/net_sales'], ['r-sr', 'Special Request', 'img:store_nav/special_request'], ['r-activity', 'Activity Trail', 'img:admin_monitor/audit']] },
     { id: 'ops', icon: 'fa-scroll', img: 'admin_monitor/logs', label: 'Logs & Alerts', hint: 'Log explorer, alerts, remote commands',
