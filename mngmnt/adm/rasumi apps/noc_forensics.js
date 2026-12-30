@@ -19,7 +19,7 @@
   ];
   var WORDS = ['help', 'case', 'case open', 'case close', 'case status', 'pcs', 'trace', 'trace webmail', 'trace logon', 'timeline', 'export', 'history', 'clear'];
   var OPTS = ['--date', '--from', '--to', '--pc', '--ref', '--witness'];
-  var st = { log: '', kase: null, pcs: [], loaded: false, busy: false, hist: [], hi: 0, ask: null, stop: false };
+  var st = { log: '', kase: null, pcs: [], loaded: false, busy: false, hist: [], hi: 0, ask: null, stop: false, q: [] };
 
   var CSS =
     '.fx-wrap{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px}' +
@@ -84,6 +84,7 @@
       if (!t[i].q && /^--/.test(t[i].v)) {
         if (OPTS.indexOf(t[i].v) < 0) throw new Error('Unknown option ' + t[i].v + '. Type help.');
         if (i + 1 >= t.length || (!t[i + 1].q && /^--/.test(t[i + 1].v))) throw new Error(t[i].v + ' needs a value.');
+        if (r.o[t[i].v.slice(2)] != null) throw new Error(t[i].v + ' is given twice. One command per line.');
         r.o[t[i].v.slice(2)] = t[++i].v;
       } else r.w.push(t[i].v);
     }
@@ -255,13 +256,16 @@
     var a, c;
     busy(true);
     Promise.resolve().then(function () {
-      a = parse(l); c = (a.w[0] || '').toLowerCase(); if (a.w[1] && c !== 'help') a.w[1] = a.w[1].toLowerCase();
+      a = parse(l); c = (a.w[0] || '').toLowerCase();
+      var max = c === 'case' && /^open$/i.test(a.w[1] || '') ? 3 : c === 'case' || c === 'trace' ? 2 : 1;
+      if (WORDS.indexOf(c) >= 0 && a.w.length > max) throw new Error('Not understood: "' + a.w[max] + '". One command per line; use quotes for text with spaces.'); if (a.w[1] && c !== 'help') a.w[1] = a.w[1].toLowerCase();
       if (c === 'help') return help(); if (c === 'case') return caseCmd(a); if (c === 'pcs') return pcsCmd(); if (c === 'trace') return traceCmd(a);
       if (c === 'timeline') return timeline(); if (c === 'export') return exportCsv();
       if (c === 'history') { st.hist.forEach(function (x, i) { put('  ' + s('d', pad(i + 1, 4)) + esc(x)); }); return; }
       if (c === 'clear') { clear(); return; }
       throw new Error('Command not found: ' + c + '. Type help.');
-    }).catch(function (e) { bad(e && e.message || e); }).then(function () { if (c !== 'clear') put(''); busy(false); });
+    }).catch(function (e) { bad(e && e.message || e); if (st.q.length) { warn('Stopped. ' + st.q.length + ' pasted command(s) were not run.'); st.q = []; } })
+      .then(function () { if (c !== 'clear') put(''); busy(false); if (st.q.length) exec(st.q.shift()); });
   }
   function clear() { st.log = ''; var o = $('fx-out'); if (o) o.innerHTML = ''; }
   function busy(b) { st.busy = b; line(); }
@@ -304,6 +308,14 @@
       else if (e.key === 'ArrowDown' && !st.ask) { e.preventDefault(); st.hi = Math.min(st.hist.length, st.hi + 1); i.value = st.hist[st.hi] || ''; }
       else if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); clear(); line(); }
     });
+    /* several pasted lines run one after the other; a y/N question always waits for the keyboard */
+    i.addEventListener('paste', function (e) {
+      var x = (e.clipboardData || window.clipboardData).getData('text'); if (!/[\r\n]/.test(x)) return;
+      e.preventDefault(); if (st.ask) return;
+      var l = (i.value + x).split(/\r\n|\r|\n/).map(function (y) { return y.trim(); }).filter(Boolean).slice(0, 50); i.value = '';
+      if (!l.length) return;
+      st.q = l.slice(1); exec(l[0]);
+    });
     $('fx-t').addEventListener('mouseup', function () { if (!String(window.getSelection())) i.focus({ preventScroll: true }); });
     $('fx-exp').onclick = function () { if (!st.busy && !st.ask) exec('export'); };
     v.querySelectorAll('[data-fxt]').forEach(function (el) {
@@ -317,6 +329,7 @@
   }
   document.addEventListener('keydown', function (e) {
     if (!e.ctrlKey || e.key.toLowerCase() !== 'c' || window.RS_ROUTE !== ROUTE || String(window.getSelection())) return;
+    st.q = [];
     if (st.ask) { var k = st.ask; st.ask = null; put(esc(k.q) + '^C'); busy(true); k.done(false); } else if (st.busy) st.stop = true;
   });
   function open() {
