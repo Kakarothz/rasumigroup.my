@@ -31,7 +31,7 @@
     { id: 'security', icon: 'fa-shield-halved', img: 'nav/grp_shield', label: 'Security', hint: 'Device access, sign-in activity, web access, audit trail, alerts', superadmin: true,
       tabs: [['r-sec-devices', 'Device Access', 'img:store_nav/security'], ['r-sec-signins', 'Sign-in Activity', 'img:profile/profile_account_lock'],
              ['r-sec-web', 'Web Access', 'img:profile/profile_devices_monitor'],
-             ['r-sec-audit', 'Audit Trail', 'img:admin_monitor/audit'], ['r-sec-alerts', 'Alert Settings', 'img:2fa/authenticator']] },
+             ['r-sec-forensics', 'Forensics', 'img:tender/scan'], ['r-sec-audit', 'Audit Trail', 'img:admin_monitor/audit'], ['r-sec-alerts', 'Alert Settings', 'img:2fa/authenticator']] },
     { id: 'release', icon: 'fa-rocket', img: 'ui/update', label: 'Release', hint: 'Versions & rollout',
       tabs: [['r-release', 'Release Mgmt', 'img:ui/update']] }
   ];

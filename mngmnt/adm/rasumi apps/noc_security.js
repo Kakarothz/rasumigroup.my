@@ -354,7 +354,7 @@
     if (st.route !== 'r-sec-web') return; var a = document.activeElement; if (a && (a.id === 'sec-wq' || a.getAttribute('data-wset'))) return; renderWeb(); }); }
 
   /* ───────── Audit Trail ───────── */
-  var ACT = { approve: ['APPROVE', G], unblock: ['UNBLOCK', G], block: ['BLOCK', R], block_disable: ['BLOCK + DISABLE', R], mode: ['MODE', Y], seed: ['START', C],
+  var ACT = { approve: ['APPROVE', G], unblock: ['UNBLOCK', G], block: ['BLOCK', R], block_disable: ['BLOCK + DISABLE', R], mode: ['MODE', Y], fx_case_open: ['CASE OPEN', C], fx_case_close: ['CASE CLOSED', C], fx_run: ['FORENSIC CHECK', Y], seed: ['START', C],
               device_registered: ['NEW DEVICE', C], expire: ['EXPIRED', '#94a3b8'], wa_wrong_code: ['WRONG REF NO.', R] };
   function renderAudit() {
     var v = view(); if (!v) return;
