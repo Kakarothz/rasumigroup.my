@@ -1,4 +1,4 @@
-/* noc_forensics.js: Security > Forensics (30/12/2026). Super Admin only.
+/* noc_forensics.js: Security > Linux (30/12/2026). Super Admin only. Forensic work lives in ~/forensic.
    A terminal for incident checks. Commands: help, case, pcs, trace webmail, trace logon, timeline, export, history, clear.
    Read only and fixed tools: what is typed here is parsed, never run as a script. Each run is recorded (fx_run_begin),
    sent as one signed FORENSIC command per PC (send-command) and comes back as an append-only result (fx_poll).
@@ -39,7 +39,6 @@
     '.fx-t .k{color:#49c49a}.fx-t .u{color:#4d8dff;font-weight:700}.fx-t .c{color:#4fe08a}.fx-t .o{color:#ffd166}.fx-t .d{color:#7f8496}.fx-t .r{color:#ff5d78;font-weight:700}.fx-t .y{color:#ffb454}.fx-t .g{color:#4fe08a}.fx-t .b{color:#7dc4ff}.fx-t .w{font-weight:700;color:#fff}' +
     '.fx-line{display:flex;align-items:baseline}.fx-line>span{white-space:pre;flex:none}' +
     '#rasumi-container .fx-in{flex:1;min-width:0;background:none!important;border:0!important;outline:0!important;box-shadow:none!important;padding:0!important;margin:0;height:auto!important;font:inherit!important;color:#e6e6ea!important;caret-color:#e6e6ea}' +
-    '.fx-pw{-webkit-text-security:disc}' +
     '.fx-side{border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px;background:rgba(255,255,255,.02);height:calc(100vh - 212px);min-height:300px;box-sizing:border-box;overflow:auto}' +
     '.fx-side h4{margin:4px 4px 8px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#8b93a7}' +
     '.fx-tool{padding:6px 8px;border-radius:7px;cursor:pointer}.fx-tool:hover{background:rgba(217,119,87,.14)}.fx-tool:hover b{color:#ff9d78}' +
@@ -128,9 +127,9 @@
   function caseCmd(a) {
     var sub = a.w[1];
     if (sub === 'open') {
-      return rpc('fx_case_open', { p_no: a.w[2] || '', p_ref: a.o.ref || '', p_witness: a.o.witness || '' }).then(function (c) { st.kase = c; st.cache = {}; st.dir = ['cases', c.case_no]; head(); ok('Case ' + c.case_no + ' opened. Every command is recorded.'); });
+      return rpc('fx_case_open', { p_no: a.w[2] || '', p_ref: a.o.ref || '', p_witness: a.o.witness || '' }).then(function (c) { st.kase = c; st.cache = {}; st.dir = ['forensic', 'cases', c.case_no]; head(); ok('Case ' + c.case_no + ' opened. Every command is recorded.'); });
     }
-    if (sub === 'close') return rpc('fx_case_close').then(function (c) { st.kase = null; st.cache = {}; head(); ok('Case ' + c.case_no + ' closed. Its files stay in ~/cases/' + c.case_no); });
+    if (sub === 'close') return rpc('fx_case_close').then(function (c) { st.kase = null; st.cache = {}; head(); ok('Case ' + c.case_no + ' closed. Its files stay in ~/forensic/cases/' + c.case_no); });
     if (sub === 'status' || !sub) {
       if (!st.kase) { info('No case is open.'); return; }
       var t = my(Date.parse(st.kase.opened_at) / 1000);
@@ -267,13 +266,19 @@
     if (!p) return null;
     var rest = a == null || a === '~' ? '' : a.replace(/^~\//, '').replace(/^\/home\/superadmin\/?/, '');
     for (var i = 0, q = rest.split('/'); i < q.length; i++) { if (!q[i] || q[i] === '.') continue; if (q[i] === '..') { if (!p.length) return null; p.pop(); } else p.push(q[i]); }
+    if (p[0] === 'forensics') p[0] = 'forensic';
     return p;
   }
+  var README = ['Incident checks on company PCs. Read only.', '', '1. case open IR-2026-001 --ref "approval" --witness "name"', '2. trace webmail --date 2026-12-29 --from 14:30 --to 14:45 --pc NAME', '3. trace logon   --date 2026-12-29 --from 14:30 --to 14:45 --pc NAME', '4. cd cases/IR-2026-001, then ls, cat, grep', '5. export, then case close', ''].join('\n');
   /* node of a path: {dir:[{n,dir,size,t}]} or {text,t} ; null = not there */
   function node(p) {
     if (!p) return Promise.resolve(null);
-    if (!p.length) return Promise.resolve({ dir: [{ n: 'cases', dir: true }] });
-    if (p[0] !== 'cases' || p.length > 3) return Promise.resolve(null);
+    if (!p.length) return Promise.resolve({ dir: [{ n: 'forensic', dir: true }] });
+    if (p[0] !== 'forensic' || p.length > 4) return Promise.resolve(null);
+    if (p.length === 1) return Promise.resolve({ dir: [{ n: 'README.txt', size: README.length }, { n: 'cases', dir: true }] });
+    if (p.length === 2 && p[1] === 'README.txt') return Promise.resolve({ text: README });
+    if (p[1] !== 'cases') return Promise.resolve(null);
+    p = p.slice(1);                                          /* below: cases / CASE / file */
     return getCases().then(function (cs) {
       if (p.length === 1) return { dir: cs.map(function (c) { return { n: c.case_no, dir: true, t: c.closed_at || c.opened_at }; }).sort(function (a, b) { return a.n < b.n ? -1 : 1; }) };
       if (!cs.some(function (c) { return c.case_no === p[1]; })) return null;
@@ -449,11 +454,19 @@
   function gate(msg) {
     var box = $('fx-lock'), t = $('fx-t'); if (!box || !t) return;
     t.style.display = 'none'; box.style.display = ''; var sd = $('fx-side'); if (sd) sd.style.visibility = 'hidden'; $('fx-badge').style.display = 'none'; $('fx-exp').style.display = 'none'; $('fx-title').textContent = 'superadmin@rasumi: locked';
-    var log = '', step = null, first = '';
+    var log = '', step = null, first = '', buf = '';
     function draw(label, hide, note, bad) {
-      box.innerHTML = '<pre>' + s('d', 'Rasumi Forensics') + '\n\n' + log + (note ? s(bad ? 'r' : 'd', note) + '\n' : '') + '</pre><div class="fx-line"><span>' + esc(label) + '</span><input class="fx-in' + (hide ? ' fx-pw' : '') + '" id="fx-pin" type="text" name="fx-terminal" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore aria-label="' + esc(label) + '"></div>';
-      var i = $('fx-pin'); i.focus({ preventScroll: true });
-      i.onkeydown = function (e) { if (e.key !== 'Enter') return; e.preventDefault(); var v = i.value; i.value = ''; i.disabled = true; var f = step; Promise.resolve().then(function () { return f(v); }).catch(function (x) { step = f; draw(label, hide, x.message, true); }); };
+      box.innerHTML = '<pre>' + s('d', 'Rasumi Linux') + '\n\n' + log + (note ? s(bad ? 'r' : 'd', note) + '\n' : '') + '</pre><div class="fx-line"><span>' + esc(label) + '</span><input class="fx-in" id="fx-pin" type="text" name="fx-line" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore aria-label="' + esc(label) + '"></div>';
+      var i = $('fx-pin'); i.focus({ preventScroll: true }); buf = '';
+      /* hidden entry: the field itself only ever holds dots, so the browser sees no password to fill in or save */
+      if (hide) i.addEventListener('beforeinput', function (e) {
+        e.preventDefault(); var ty = e.inputType, all = i.selectionStart !== i.selectionEnd;
+        if (/^delete/.test(ty)) buf = all || /Word|Line|Cut/.test(ty) ? '' : buf.slice(0, -1);
+        else { var d = e.data != null ? e.data : e.dataTransfer ? e.dataTransfer.getData('text') : ''; buf = (all ? '' : buf) + d.replace(/[\r\n]/g, ''); }
+        i.value = '\u2022'.repeat(buf.length);
+      });
+      unfill();
+      i.onkeydown = function (e) { if (e.key !== 'Enter') return; e.preventDefault(); var v = hide ? buf : i.value; buf = ''; i.value = ''; i.disabled = true; var f = step; Promise.resolve().then(function () { return f(v); }).catch(function (x) { step = f; draw(label, hide, x.message, true); }); };
       box.onmouseup = function () { if (!String(window.getSelection())) i.focus({ preventScroll: true }); };
     }
     function call(fn, a) { return Promise.resolve(sb().rpc(fn, a || {})).then(function (r) { if (r.error) throw new Error(r.error.message); return r.data; }); }
@@ -475,7 +488,7 @@
     function pw1(note) { step = function (v) { if (v.length < 10) throw new Error('At least 10 characters.'); if (v === 'reset') throw new Error('Choose another password.'); first = v; pw2(); }; draw('New password: ', true, note || 'At least 10 characters. Do not use your sign-in password.', !!note); }
     function pw2() { step = function (v) { if (v !== first) { first = ''; pw1('The passwords are not the same.'); return; } first = ''; return call('fx_password_set', { p_new: v }).then(function () { return call('fx_unlock', { p_password: v }); }).then(function (r) { if (r.ok) return opened(); askPw(); }); }; draw('Repeat the password: ', true); }
     if (gate.reset) { gate.reset = false; setNew('Change the terminal password: enter a 2FA code first.'); return; }
-    step = function () { }; box.innerHTML = '<pre>' + s('d', 'Rasumi Forensics\n\nChecking...') + '</pre>';
+    step = function () { }; box.innerHTML = '<pre>' + s('d', 'Rasumi Linux\n\nChecking...') + '</pre>';
     (function go(n) {
       if (window.RS_ROUTE !== ROUTE) return;
       if (!sb()) { if (n < 40) setTimeout(function () { go(n + 1); }, 250); return; }
@@ -483,11 +496,18 @@
         function (e) { box.innerHTML = '<pre>' + s('r', 'The lock could not be checked, so the terminal stays closed.') + '\n' + esc(e.message) + '</pre>'; });
     })(0);
   }
+  /* Chrome may put the saved sign-in e-mail in the device search box; take it out again */
+  function unfill() {
+    [0, 300, 1200].forEach(function (ms) { setTimeout(function () {
+      document.querySelectorAll('#rasumi-container input[placeholder*="Search devices"]').forEach(function (x) { x.setAttribute('autocomplete', 'off'); if (x !== document.activeElement && /@/.test(x.value)) { x.value = ''; x.dispatchEvent(new Event('input', { bubbles: true })); } });
+    }, ms); });
+  }
   function opened() {
+    unfill();
     st.open = true; var box = $('fx-lock'); if (box) { box.innerHTML = ''; box.style.display = 'none'; }
     if ($('fx-t')) { $('fx-t').style.display = ''; $('fx-side').style.visibility = ''; $('fx-badge').style.display = ''; }
     touch(); head(); line();
-    return load().then(function () { if (st.kase && !st.dir.length) st.dir = ['cases', st.kase.case_no]; head(); line(); }).catch(function (e) { bad('Could not load: ' + e.message); });
+    return load().then(function () { head(); line(); }).catch(function (e) { bad('Could not load: ' + e.message); });
   }
 
   function exportCsv() {
@@ -563,7 +583,7 @@
   function render() {
     var v = view(); if (!v) return;
     if (!$('fx-css')) { var c = document.createElement('style'); c.id = 'fx-css'; c.textContent = CSS; document.head.appendChild(c); }
-    v.innerHTML = '<div class="r-panel" style="margin-bottom:0"><div class="r-panel-hdr"><h3><img src="assets/icons/tender/scan.webp" alt="" style="width:26px;height:26px;vertical-align:-7px;margin-right:8px">FORENSICS</h3>' +
+    v.innerHTML = '<div class="r-panel" style="margin-bottom:0"><div class="r-panel-hdr"><h3><img src="assets/icons/admin/commands.webp" alt="" style="width:26px;height:26px;vertical-align:-7px;margin-right:8px">LINUX</h3>' +
       '<div class="r-filter-bar"><span id="fx-badge" class="r-badge r-badge-muted">NO CASE OPEN</span><button class="r-btn-sm" id="fx-exp" style="display:none"><img src="assets/icons/csv/export.webp" alt="" style="width:14px;height:14px;vertical-align:-3px;margin-right:5px">Export case</button></div></div>' +
       '<div class="fx-wrap"><div class="fx-win"><div class="fx-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><b id="fx-title"></b></div>' +
       '<div class="fx-t" id="fx-lock"></div><div class="fx-t" id="fx-t" style="display:none"><pre id="fx-out">' + st.log + '</pre><div id="fx-prompt"><div class="fx-line"><span id="fx-p1"></span></div><div class="fx-line"><span id="fx-p2"></span><input class="fx-in" id="fx-in" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div></div></div>' +
@@ -601,7 +621,7 @@
     if (st.ask) { var k = st.ask; st.ask = null; put(esc(k.q) + '^C'); busy(true); k.done(false); } else if (st.busy) st.stop = true;
   });
   function open() {
-    if (!st.log) put(s('d', 'Rasumi Forensics. Read only. Type help to start.') + '\n');
+    if (!st.log) put(s('d', 'Rasumi Linux shell. Read only. Type help, or cd forensic.') + '\n');
     render();
   }
   function hook() {
@@ -615,7 +635,7 @@
       }
       orig.apply(this, arguments);
       window.RS_ROUTE = route;
-      var l = document.getElementById('r-route-name'); if (l) l.textContent = 'Forensics';
+      var l = document.getElementById('r-route-name'); if (l) l.textContent = 'Linux';
       open();
     };
     return true;
