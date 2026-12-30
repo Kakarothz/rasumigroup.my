@@ -1,19 +1,26 @@
 /* noc_forensics.js: Security > Linux (30/12/2026). Super Admin only. Forensic work lives in ~/forensic.
-   A terminal for incident checks. Commands: help, case, pcs, trace webmail, trace logon, timeline, export, history, clear.
+   A terminal for incident checks. Commands: help, case, pcs, trace (webmail, mail, logon, network, usb, files), waiting, cancel,
+   timeline, report, export, history, clear.
    Read only and fixed tools: what is typed here is parsed, never run as a script. Each run is recorded (fx_run_begin),
    sent as one signed FORENSIC command per PC (send-command) and comes back as an append-only result (fx_poll).
    The PC shows "Security check in progress" before anything is read (src/forensics.py + main.py in Rasumi Apps).
    Locked: the terminal opens only after its own password (fx_unlock), checked on the server for this sign-in session;
    it locks again when the tab is left, after 15 idle minutes, or with `lock`. Setting the password needs a 2FA code.
    Linux commands (ls, cat, grep ...) work on the saved cases only, inside this page. Nothing can be written or removed.
-   Database: sql/security/fx_forensics_v1.sql, fx_forensics_v2_lock.sql. */
+   Database: sql/security/fx_forensics_v1.sql, fx_forensics_v2_lock.sql, fx_forensics_v3.sql. */
 (function () {
   'use strict';
   var ROUTE = 'r-sec-forensics';
   var TOOLS = [
     ['trace webmail', 'Company Webmail visits', 'trace webmail --date DATE --from 00:00 --to 23:59 --pc '],
+    ['trace mail', 'Company mailbox in a mail program', 'trace mail --date DATE --from 00:00 --to 23:59 --pc '],
     ['trace logon', 'Windows sign-in and sign-out', 'trace logon --date DATE --from 00:00 --to 23:59 --pc '],
+    ['trace network', 'WiFi, LAN and IP address', 'trace network --date DATE --from 00:00 --to 23:59 --pc '],
+    ['trace usb', 'USB drives and phones', 'trace usb --date DATE --from 00:00 --to 23:59 --pc '],
+    ['trace files', 'Files sent to the Recycle Bin', 'trace files --date DATE --from 00:00 --to 23:59 --pc '],
+    ['waiting', 'Checks waiting for offline PCs', 'waiting'],
     ['timeline', 'All results of the case, in time order', 'timeline'],
+    ['report', 'Case report, print or save as PDF', 'report'],
     ['export', 'Results as CSV, with SHA-256', 'export'],
     ['case open', 'Start a case', 'case open IR-YEAR-001 --ref "" --witness ""'],
     ['case close', 'End the case', 'case close'],
@@ -22,10 +29,19 @@
     ['lock', 'Lock the terminal', 'lock'],
     ['help', 'All commands and options', 'help']
   ];
-  var WORDS = ['help', 'case', 'case open', 'case close', 'case status', 'pcs', 'trace', 'trace webmail', 'trace logon', 'timeline', 'export', 'history', 'clear', 'lock', 'exit', 'passwd'];
+  var WORDS = ['help', 'case', 'case open', 'case close', 'case status', 'pcs', 'trace', 'trace webmail', 'trace mail', 'trace logon', 'trace network', 'trace usb', 'trace files', 'waiting', 'cancel', 'timeline', 'report', 'export', 'history', 'clear', 'lock', 'exit', 'passwd'];
   var LINUX = 'ls cd pwd tree cat less more head tail grep sort uniq wc cut sha256sum find echo whoami hostname uname date man'.split(' ');
   var RO = 'rm mv cp touch mkdir rmdir chmod chown nano vi vim tee dd ln sed truncate shred'.split(' ');
-  var OPTS = ['--date', '--from', '--to', '--pc', '--ref', '--witness'];
+  var OPTS = ['--date', '--from', '--to', '--pc', '--wait', '--ref', '--witness'];
+  /* tool: [title, note printed under the result] */
+  var TK = {
+    webmail: ['Webmail visits', 'No visit is not proof that the mailbox was not opened: history can be deleted, private windows are not recorded, and mail programs are not covered (use trace mail).'],
+    mail: ['Mail programs', 'Windows keeps only the last time a program was opened. Company mailboxes are named; other accounts are only counted.'],
+    logon: ['Windows sign-in events', ''],
+    network: ['Network connections', 'The public IP comes from the Rasumi Apps sign-ins of that PC. Several PCs can share one public IP.'],
+    usb: ['USB drives and phones', 'Windows keeps the first use, the last connect and the last removal of each device, not every one. No event is not proof that no USB was used.'],
+    files: ['Files sent to the Recycle Bin', 'Only files of this Windows account that are still in the Recycle Bin. Shift+Delete and an emptied bin are not shown.']
+  };
   var st = { log: '', kase: null, pcs: [], loaded: false, busy: false, hist: [], hi: 0, ask: null, stop: false, q: [], open: false, dir: [], cache: {}, idle: null };
 
   var CSS =
@@ -112,12 +128,15 @@
     put(s('w', 'CASE'));
     put(row('case open NO', 'Start a case: --ref "approval" --witness "name"')); put(row('case status', 'The open case')); put(row('case close', 'End the case'));
     put(s('w', 'TRACE') + s('d', '   read only, up to 24 hours'));
-    put(row('trace webmail', 'Company Webmail visits')); put(row('trace logon', 'Windows sign-in and sign-out'));
+    put(row('trace webmail', 'Company Webmail visits (browser)')); put(row('trace mail', 'Company mailbox in Outlook, Thunderbird ...')); put(row('trace logon', 'Windows sign-in and sign-out'));
+    put(row('trace network', 'WiFi, LAN, local and public IP')); put(row('trace usb', 'USB drives and phones')); put(row('trace files', 'Files sent to the Recycle Bin'));
     put(s('w', 'OPTIONS'));
     put('    ' + s('o', pad('--date 2026-12-29', 24)) + 'Day (Malaysia time)'); put('    ' + s('o', pad('--from 14:30 --to 14:45', 24)) + 'Time window');
     put('    ' + s('o', pad('--pc NAME', 24)) + 'One PC, several with commas, or all');
+    put('    ' + s('o', pad('--wait 3', 24)) + 'Offline PCs: run when they open the app, up to 3 days (1 to 7)');
     put(s('w', 'RESULTS'));
-    put(row('timeline', 'All results of the case, in time order')); put(row('export', 'CSV file, with SHA-256'));
+    put(row('timeline', 'All results of the case, in time order')); put(row('report', 'Case report: print or save as PDF. Closed case: report NO')); put(row('export', 'CSV file, with SHA-256'));
+    put(row('waiting / cancel', 'Checks waiting for offline PCs / cancel them'));
     put(s('w', 'LINUX') + s('d', '   read only, on the saved case files; | works, for example: cat timeline.csv | grep KAKAROTH | wc -l'));
     put(row('ls cd pwd tree find', 'Move around the case folders')); put(row('cat less head tail', 'Read a file'));
     put(row('grep sort uniq wc cut', 'Search and count')); put(row('sha256sum', 'Checksum of a file')); put(row('man NAME', 'Options of one command'));
@@ -129,7 +148,7 @@
     if (sub === 'open') {
       return rpc('fx_case_open', { p_no: a.w[2] || '', p_ref: a.o.ref || '', p_witness: a.o.witness || '' }).then(function (c) { st.kase = c; st.cache = {}; st.dir = ['forensic', 'cases', c.case_no]; head(); ok('Case ' + c.case_no + ' opened. Every command is recorded.'); });
     }
-    if (sub === 'close') return rpc('fx_case_close').then(function (c) { st.kase = null; st.cache = {}; head(); ok('Case ' + c.case_no + ' closed. Its files stay in ~/forensic/cases/' + c.case_no); });
+    if (sub === 'close') return rpc('fx_case_close').then(function (c) { st.kase = null; st.cache = {}; head(); if ((c.dropped || []).length) warn('Not run, still offline: ' + c.dropped.join(', ')); ok('Case ' + c.case_no + ' closed. Its files stay in ~/forensic/cases/' + c.case_no); });
     if (sub === 'status' || !sub) {
       if (!st.kase) { info('No case is open.'); return; }
       var t = my(Date.parse(st.kase.opened_at) / 1000);
@@ -147,38 +166,41 @@
   }
   var LB = {
     IN_WINDOW: ['r', 'IN WINDOW', 0], FOUND: ['b', 'FOUND', 0], NO_HISTORY: ['y', 'NO HISTORY', 1], READ_ERROR: ['y', 'READ ERROR', 1],
-    OTHER_TIME: ['d', 'OTHER TIME', 2], NO_EVENT: ['d', 'NO EVENT', 3], NO_VISIT: ['d', 'NO VISIT', 3]
+    OTHER_TIME: ['d', 'OTHER TIME', 2], NO_EVENT: ['d', 'NO EVENT', 3], NO_VISIT: ['d', 'NO VISIT', 3],
+    ACCOUNT_SET: ['y', 'ACCOUNT SET UP', 1], ACCOUNT_UNKNOWN: ['y', 'CHECK BY HAND', 1], NO_ACCOUNT: ['d', 'NO ACCOUNT', 3]
   };
   function lb(r) { return LB[r && r.code] || ['y', String((r && r.code) || '?'), 1]; }
   function isDone(x) { return x.result || /^(FAILED|ERROR|EXECUTED|COMPLETED)$/i.test(x.status || ''); }
   function traceCmd(a) {
     var tool = a.w[1];
-    if (tool !== 'webmail' && tool !== 'logon') throw new Error('Use: trace webmail | trace logon');
+    if (!Object.prototype.hasOwnProperty.call(TK, tool || '')) throw new Error('Use: trace ' + Object.keys(TK).join(' | trace '));
     if (!st.kase) throw new Error('Open a case first: case open IR-2026-001 --ref "..." --witness "..."');
     if (!a.o.pc) throw new Error('--pc is required: a PC name, several with commas, or all. Type pcs for the list.');
     var f = epoch(a.o.date, a.o.from), t = epoch(a.o.date, a.o.to, true);
     if (t <= f) throw new Error('--to must be later than --from.');
+    if (a.o.wait != null && !/^[1-7]$/.test(a.o.wait)) throw new Error('--wait must be 1 to 7 (days).');
+    var days = +(a.o.wait || 0);
     var all = /^all$/i.test(a.o.pc), list = all ? null : a.o.pc.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     return load().then(function () {
       var n = all ? st.pcs.length : list.length;
       return n > 1 ? confirmLine('Run on ' + n + ' PCs? Staff see the notice "Security check in progress". [y/N] ') : true;
     }).then(function (yes) {
       if (!yes) { info('Cancelled. Nothing was sent.'); return; }
-      return rpc('fx_run_begin', { p_tool: tool, p_from: new Date(f * 1000).toISOString(), p_to: new Date(t * 1000).toISOString(), p_pcs: list }).then(function (run) {
+      return rpc('fx_run_begin', Object.assign({ p_tool: tool, p_from: new Date(f * 1000).toISOString(), p_to: new Date(t * 1000).toISOString(), p_pcs: list }, days ? { p_wait: days } : {})).then(function (run) {
         var on = {}; st.pcs.forEach(function (p) { on[p.host] = p.online; });
-        info((tool === 'webmail' ? 'Webmail visits, ' : 'Windows sign-in events, ') + a.o.date + ', ' + a.o.from + ' to ' + a.o.to + ' MYT');
+        info(TK[tool][0] + ', ' + a.o.date + ', ' + a.o.from + ' to ' + a.o.to + ' MYT');
         return send(run.targets.map(function (h) {
-          return { type: 'FORENSIC', target_machine: h, payload: { run_id: run.run_id, 'case': run.case, tool: run.tool, from: run.from, to: run.to } };
+          return { type: 'FORENSIC', target_machine: h, ttl_days: days, payload: { run_id: run.run_id, 'case': run.case, tool: run.tool, from: run.from, to: run.to } };
         })).then(function () {
           var live = run.targets.filter(function (h) { return on[h]; }).length;
           info(run.targets.length + ' PC' + (run.targets.length > 1 ? 's' : '') + ' targeted, ' + live + ' online. Ctrl+C stops waiting.');
-          return follow(run, on, tool);
+          return follow(run, on, tool, days);
         });
       });
     });
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function follow(run, on, tool) {
+  function follow(run, on, tool, days) {
     var t0 = Date.now(), n = run.targets.length, bar = document.createElement('div'), last = [];
     var out = $('fx-out'); if (out) out.appendChild(bar);
     st.stop = false;
@@ -193,9 +215,9 @@
         return wait(2500).then(tick);
       });
     }
-    return tick().then(function () { bar.remove(); show(last, tool); }, function (e) { bar.remove(); throw e; });
+    return tick().then(function () { bar.remove(); show(last, tool, days); }, function (e) { bar.remove(); throw e; });
   }
-  function show(rows, tool) {
+  function show(rows, tool, days) {
     st.cache = {};
     var done = rows.filter(function (x) { return x.result; }).sort(function (a, b) { return lb(a.result)[2] - lb(b.result)[2] || a.host.localeCompare(b.host); });
     var fail = rows.filter(function (x) { return !x.result && isDone(x); }), left = rows.filter(function (x) { return !isDone(x); });
@@ -209,27 +231,65 @@
           put('    ' + esc(pad(x.host, 20)) + s(l[0], pad(l[1], 13)) + esc(pad(hms(r.first), 11) + pad(hms(r.last), 11) + pad(r.count || 0, 8) + (br.join(', ') || '-')));
           (r.errors || []).forEach(function (e) { put('        ' + s('y', e)); });
         });
-      } else {
-        put('    ' + s('w', pad('TIME', 11) + pad('DEVICE', 20) + pad('EVENT', 18) + 'ACCOUNT'));
+      } else if (tool === 'mail') {
+        put('    ' + s('w', pad('DEVICE', 20) + pad('RESULT', 16) + 'ACCOUNT / PROGRAM'));
         done.forEach(function (x) {
-          (x.result.events || []).forEach(function (e) { put('    ' + esc(pad(hms(e.t), 11) + pad(x.host, 20) + pad(e.event, 18) + (e.account || '-') + (e.detail ? '  ' + e.detail : ''))); });
-          if (!(x.result.events || []).length) put('    ' + esc(pad('-', 11) + pad(x.host, 20)) + s(lb(x.result)[0], lb(x.result)[1]));
+          var l = lb(x.result), z = mailLines(x.result); if (!z.length) z = ['no mail program used by this Windows account'];
+          z.forEach(function (t, i) { put('    ' + esc(pad(i ? '' : x.host, 20)) + (i ? ' '.repeat(16) : s(l[0], pad(l[1], 16))) + esc(t)); });
+          (x.result.errors || []).forEach(function (e) { put('        ' + s('y', e)); });
         });
-        done.forEach(function (x) { var q = x.result.sources || {}; Object.keys(q).forEach(function (k) { if (!/^(read|no events)$/.test(q[k])) warn(x.host + ', ' + k + ' log: ' + q[k] + (k === 'security' ? ' (lock, unlock and remote sign-in are not shown)' : '')); }); });
+      } else {
+        put('    ' + s('w', pad('TIME', 11) + pad('DEVICE', 20) + pad('EVENT', 22) + 'DETAIL'));
+        done.forEach(function (x) {
+          var ev = evs(x);
+          ev.forEach(function (e) { put('    ' + esc(pad(hms(e.t), 11) + pad(x.host, 20) + pad(e.event, 22) + ([e.account, e.detail].filter(Boolean).join('  ') || '-'))); });
+          if (!ev.length) put('    ' + esc(pad('-', 11) + pad(x.host, 20)) + s(lb(x.result)[0], lb(x.result)[1]));
+        });
+        done.forEach(function (x) { extra(x).forEach(function (t) { info(x.host + ': ' + t); }); (x.result.errors || []).forEach(function (e) { warn(x.host + ', ' + e); }); });
+        done.forEach(function (x) { var q = x.result.sources || {}; Object.keys(q).forEach(function (k) { if (!/^(read$|no events$|error)/.test(q[k])) warn(x.host + ', ' + k + ' log: ' + q[k] + (k === 'security' ? ' (lock, unlock and remote sign-in are not shown)' : '')); }); });
       }
       put('');
       done.forEach(function (x) { if (x.result.truncated) warn(x.host + ': only the first 300 entries are kept. Use a shorter time window.'); });
     }
-    fail.forEach(function (x) { warn(x.host + ': ' + (/Unknown command/i.test(x.message || '') ? 'app update needed' : (x.message || x.status))); });
-    if (left.length) warn('Waiting: ' + left.map(function (x) { return x.host; }).join(', ') + '. They run if the app opens within 30 minutes; see timeline.');
+    fail.forEach(function (x) { warn(x.host + ': ' + (/Unknown command|unknown tool/i.test(x.message || '') ? 'app update needed' : (x.message || x.status))); });
+    if (left.length) warn('Waiting: ' + left.map(function (x) { return x.host; }).join(', ') + '. ' + (days ? 'They run when the app opens, within ' + days + ' day' + (days > 1 ? 's' : '') + '. Keep the case open; see waiting.' : 'They run if the app opens within 30 minutes; see timeline. To wait longer, use --wait 3.'));
+    if (done.length && TK[tool][1] && !(tool === 'webmail' && done.every(function (x) { return x.result.code === 'IN_WINDOW'; }))) warn(TK[tool][1]);
     if (done.length) { warn('Results identify a PC and its Windows account, not the person using it.'); ok('Saved in ~/forensic/cases/' + st.kase.case_no + ' (SHA-256 recorded)'); }
+  }
+  /* what is behind a result, as text lines (screen and report) */
+  function when(t) { var m = my(t); return m.d + ' ' + m.t; }
+  function mailLines(r) {
+    var o = (r.accounts || []).map(function (a) { return a.account + ' in ' + a.program + (a.server ? ', ' + a.server : '') + (a.last ? ', last change ' + when(a.last) : ''); });
+    (r.programs || []).forEach(function (p) { o.push(p.program + ' last opened ' + (p.last ? when(p.last) : 'unknown') + (p.program === 'Outlook' || p.program === 'Thunderbird' ? '' : ' (its accounts cannot be read)')); });
+    if (r.other_accounts) o.push(r.other_accounts + ' other account' + (r.other_accounts > 1 ? 's' : '') + ', not named');
+    return o;
+  }
+  function extra(x) {
+    var r = x.result, o = [];
+    if (x.tool === 'network' || r.tool === 'network') {
+      (r.at_start || []).forEach(function (a) { o.push('already on ' + (a.source === 'wifi' ? 'WiFi ' : 'network ') + a.name + ' since ' + when(a.since)); });
+      (r.ips || []).forEach(function (a) { o.push('local IP at the time of the check ' + a.ip + (a.gateway ? ', gateway ' + a.gateway : '')); });
+      var q = (r.server_seen || []), b = q.filter(function (v) { return v.t < r.from; }).pop(), n = q.filter(function (v) { return v.t >= r.to; })[0];
+      if (b) o.push('last app sign-in before the window ' + when(b.t) + ', public IP ' + b.ip);
+      if (n) o.push('next app sign-in after the window ' + when(n.t) + ', public IP ' + n.ip);
+      if (!q.length) o.push('no app sign-in near this time, so the public IP is not known');
+    }
+    if (r.tool === 'usb') { if (r.devices_known) o.push(r.devices_known + ' USB device' + (r.devices_known > 1 ? 's' : '') + ' known to this PC'); if (r.used_later) o.push(r.used_later + ' of them used again after the window, so an earlier use can be missing'); }
+    if (r.tool === 'files') o.push((r.in_bin || 0) + ' file' + (r.in_bin === 1 ? '' : 's') + ' in the Recycle Bin now');
+    if (r.tool === 'mail') o = mailLines(r);
+    return o;
+  }
+  function evs(x) {
+    var r = x.result, o = (r.events || []).slice();
+    (r.server_seen || []).forEach(function (v) { if (v.t >= r.from && v.t < r.to) o.push({ t: v.t, event: 'App sign-in', account: v.account || '', detail: 'public IP ' + v.ip }); });
+    return o.sort(function (a, b) { return a.t - b.t; });
   }
   function flat(rows) {
     var o = [];
     rows.forEach(function (x) {
       var b = { host: x.host, tool: x.tool, sha: x.sha256 };
       if (x.tool === 'webmail') (x.result.visits || []).forEach(function (v) { o.push(Object.assign({ t: v.t, event: 'Webmail visit', who: x.result.windows_user || '', detail: v.browser + ' (' + v.profile + ') ' + v.host }, b)); });
-      else (x.result.events || []).forEach(function (e) { o.push(Object.assign({ t: e.t, event: e.event, who: e.account || '', detail: e.detail || '' }, b)); });
+      else evs(x).forEach(function (e) { o.push(Object.assign({ t: e.t, event: e.event, who: e.account || '', detail: e.detail || '' }, b)); });
     });
     var seen = {};
     return o.filter(function (e) { var k = [e.t, e.host, e.event, e.who, e.detail].join('|'); if (seen[k]) return false; seen[k] = 1; return true; }).sort(function (a, b) { return a.t - b.t; });
@@ -238,8 +298,8 @@
   function timeline() {
     return Promise.resolve(results()).then(function (rows) {
       var e = flat(rows); if (!e.length) { info(rows.length ? 'No events in the saved results.' : 'No results in this case yet.'); return; }
-      put('    ' + s('w', pad('TIME (MYT)', 21) + pad('DEVICE', 20) + pad('SOURCE', 9) + pad('EVENT', 18) + 'DETAIL'));
-      e.slice(0, 500).forEach(function (x) { var m = my(x.t); put('    ' + esc(pad(m.d + ' ' + m.t, 21) + pad(x.host, 20)) + s(x.tool === 'webmail' ? 'b' : 'o', pad(x.tool, 9)) + esc(pad(x.event, 18) + [x.who, x.detail].filter(Boolean).join('  '))); });
+      put('    ' + s('w', pad('TIME (MYT)', 21) + pad('DEVICE', 20) + pad('SOURCE', 9) + pad('EVENT', 22) + 'DETAIL'));
+      e.slice(0, 500).forEach(function (x) { var m = my(x.t); put('    ' + esc(pad(m.d + ' ' + m.t, 21) + pad(x.host, 20)) + s(x.tool === 'webmail' ? 'b' : 'o', pad(x.tool, 9)) + esc(pad(x.event, 22) + [x.who, x.detail].filter(Boolean).join('  '))); });
       if (e.length > 500) warn('Showing 500 of ' + e.length + '. Use export for all.');
     });
   }
@@ -253,7 +313,7 @@
     return Promise.all([getCases(), rpc('fx_case_files', { p_no: no })]).then(function (z) {
       var c = z[0].filter(function (x) { return x.case_no === no; })[0], rows = z[1] || [], ev = flat(rows), f = {};
       f['case.txt'] = ['case      ' + no, 'status    ' + (c.closed_at ? 'closed ' + stamp(c.closed_at) : 'open'), 'ref       ' + c.ref, 'witness   ' + c.witness, 'opened    ' + stamp(c.opened_at) + ' MYT', ''].join('\n');
-      ['webmail', 'logon'].forEach(function (t) { if (rows.some(function (r) { return r.tool === t; })) f[t + '.csv'] = csvOf(no, ev.filter(function (x) { return x.tool === t; })); });
+      Object.keys(TK).forEach(function (t) { if (rows.some(function (r) { return r.tool === t; })) f[t + '.csv'] = csvOf(no, ev.filter(function (x) { return x.tool === t; })); });
       if (rows.length) {
         f['timeline.csv'] = csvOf(no, ev);
         f['results.csv'] = [['received_myt', 'device', 'source', 'result', 'window_from', 'window_to', 'sha256']].concat(rows.map(function (r) { return [stamp(r.received_at), r.host, r.tool, lb(r.result)[1], stamp(r.from), stamp(r.to), r.sha256]; })).map(function (r) { return r.map(csvq).join(','); }).join('\n') + '\n';
@@ -269,7 +329,7 @@
     if (p[0] === 'forensics') p[0] = 'forensic';
     return p;
   }
-  var README = ['Incident checks on company PCs. Read only.', '', '1. case open IR-2026-001 --ref "approval" --witness "name"', '2. trace webmail --date 2026-12-29 --from 14:30 --to 14:45 --pc NAME', '3. trace logon   --date 2026-12-29 --from 14:30 --to 14:45 --pc NAME', '4. cd cases/IR-2026-001, then ls, cat, grep', '5. export, then case close', ''].join('\n');
+  var README = ['Incident checks on company PCs. Read only.', '', '1. case open IR-2026-001 --ref "approval" --witness "name"', '2. trace webmail --date 2026-12-29 --from 14:30 --to 14:45 --pc NAME', '3. the same with: mail, logon, network, usb, files', '4. cd cases/IR-2026-001, then ls, cat, grep', '5. case close, then report IR-2026-001', ''].join('\n');
   /* node of a path: {dir:[{n,dir,size,t}]} or {text,t} ; null = not there */
   function node(p) {
     if (!p) return Promise.resolve(null);
@@ -337,7 +397,7 @@
     return Promise.all(args.map(function (x) { return x.q ? [x.v] : expand(x.v); })).then(function (l) {
       return Promise.all([].concat.apply([], l).map(function (n) {
         if (n === '-') return { n: '-', t: input || '' };
-        return node(path(n)).then(function (d) { if (!d) throw new Error(cmd + ': ' + n + ': No such file or directory' + (st.kase && /^(case\.txt|(webmail|logon|timeline|results)\.csv)$/.test(n) ? '. Go to the case first: cd ~/forensic/cases/' + st.kase.case_no : '')); if (d.dir) throw new Error(cmd + ': ' + n + ': Is a directory'); return { n: n, t: d.text }; });
+        return node(path(n)).then(function (d) { if (!d) throw new Error(cmd + ': ' + n + ': No such file or directory' + (st.kase && /^(case\.txt|(webmail|mail|logon|network|usb|files|timeline|results)\.csv)$/.test(n) ? '. Go to the case first: cd ~/forensic/cases/' + st.kase.case_no : '')); if (d.dir) throw new Error(cmd + ': ' + n + ': Is a directory'); return { n: n, t: d.text }; });
       }));
     });
   }
@@ -524,6 +584,62 @@
     });
   }
 
+  function waitingCmd() {
+    if (!st.kase) throw new Error('No case is open.');
+    return rpc('fx_waiting').then(function (rows) {
+      if (!rows.length) { info('Nothing is waiting.'); return; }
+      put('    ' + s('w', pad('DEVICE', 20) + pad('CHECK', 10) + pad('WINDOW', 32) + 'WAITS UNTIL'));
+      rows.forEach(function (x) { put('    ' + esc(pad(x.host, 20) + pad(x.tool, 10) + pad(stamp(x.from).slice(0, 16) + ' to ' + stamp(x.to).slice(11, 16), 32) + stamp(x.until).slice(0, 16))); });
+    });
+  }
+  function cancelCmd() { return rpc('fx_cancel').then(function (v) { if (v.length) ok('Cancelled: ' + v.join(', ')); else info('Nothing is waiting.'); }); }
+
+  /* ───────── report: a printed page built here from the saved results; nothing is sent anywhere ───────── */
+  var RCSS = '#fx-report{display:none}@media print{@page{size:A4;margin:14mm 13mm}html,body{background:#fff!important;color-scheme:light!important;border:0!important;display:block!important;min-height:0!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important}html::before,html::after,body::before,body::after,body>*:not(#fx-report){display:none!important}' +
+    '#fx-report{display:block!important;color:#111;font:10.5pt/1.4 "Segoe UI",Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}#fx-report *{box-sizing:border-box;color:#111}' +
+    '#fx-report h1{font-size:17pt;margin:0 0 2pt}#fx-report h2{font-size:12pt;margin:15pt 0 5pt;border-bottom:1.2pt solid #111;padding-bottom:2pt;break-after:avoid}#fx-report .m{color:#555;font-size:9pt}' +
+    '#fx-report table{border-collapse:collapse;width:100%;font-size:9pt}#fx-report th,#fx-report td{border:.6pt solid #999;padding:3pt 5pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}#fx-report th{background:#e9e9ee;white-space:nowrap}#fx-report thead{display:table-header-group}#fx-report tr{break-inside:avoid}' +
+    '#fx-report .kv th{width:32mm}#fx-report code{font:6.8pt Consolas,monospace}#fx-report ul{margin:0;padding-left:14pt}#fx-report .nw{white-space:nowrap}#fx-report .sg{display:flex;gap:14mm;margin-top:18mm;break-inside:avoid}#fx-report .sg div{flex:1;border-top:.8pt solid #111;padding-top:3pt;font-size:9pt}}';
+  function reportCmd(a) {
+    var no = (a.w[1] || (st.kase && st.kase.case_no) || '').toUpperCase(); if (!no) throw new Error('No case is open. Use: report CASE-NUMBER');
+    return Promise.all([rpc('fx_case_list'), rpc('fx_case_files', { p_no: no }), rpc('fx_case_runs', { p_no: no })]).then(function (z) {
+      var c = z[0].filter(function (x) { return x.case_no === no; })[0], rows = z[1] || [], runs = z[2] || []; if (!c) throw new Error('Case not found: ' + no);
+      if (!runs.length) { info('No checks in this case yet.'); return; }
+      var ev = flat(rows), pcs = [].concat.apply([], runs.map(function (r) { return r.pcs.map(function (p) { return Object.assign({ tool: r.tool }, p); }); }));
+      var ans = pcs.filter(function (p) { return p.answered; }), good = ans.filter(function (p) { return p.sha_ok; }), none = pcs.filter(function (p) { return !p.answered; });
+      function win(r) { var x = stamp(r.from), y = stamp(r.to); return x.slice(0, 16) + ' to ' + (y.slice(0, 10) === x.slice(0, 10) ? y.slice(11, 16) : y.slice(0, 16)); }
+      function tb(h, b, cls) { return '<table class="' + (cls || '') + '"><thead><tr>' + h.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + b.map(function (r) { return '<tr>' + r.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>'; }
+      var nw = function (t) { return '<span class="nw">' + esc(t) + '</span>'; }, now = when(Date.now() / 1000);
+      var used = Object.keys(TK).filter(function (t) { return runs.some(function (r) { return r.tool === t; }) && TK[t][1]; });
+      var h = '<h1>Forensic check report</h1><div class="m">Rasumi IT Security. Confidential: for the people handling this case only.</div><h2>Case</h2><table class="kv"><tbody>' +
+        [['Case number', no], ['Approval reference', c.ref], ['Witness', c.witness], ['Opened', stamp(c.opened_at) + ' by ' + c.opened_by], ['Closed', c.closed_at ? stamp(c.closed_at) + ' by ' + c.closed_by : 'Still open'], ['Report made', now]].map(function (x) { return '<tr><th>' + esc(x[0]) + '</th><td>' + esc(x[1]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+        '<p class="m">All times are Malaysia time (UTC+8).</p><h2>Checks</h2>' +
+        tb(['Run at', 'Check', 'Time window', 'Run by', 'PCs answered'], runs.map(function (r) { return [nw(stamp(r.run_at)), esc(TK[r.tool] ? TK[r.tool][0] : r.tool), esc(win(r)), esc(r.run_by), r.pcs.filter(function (p) { return p.answered; }).length + ' of ' + r.pcs.length]; })) +
+        '<h2>Results by PC</h2>' + (rows.length ? tb(['PC', 'Check', 'Result', 'Details'], rows.map(function (x) {
+          var n = x.tool === 'webmail' ? (x.result.visits || []).length : evs(x).length, d = [n + ' event' + (n === 1 ? '' : 's') + ' in the window'].concat(extra(x), x.result.truncated ? ['only the first 300 entries are kept'] : [], x.result.errors || []);
+          var q = x.result.sources || {}; Object.keys(q).forEach(function (k) { if (!/^(read$|no events$|error)/.test(q[k])) d.push(k + ' log: ' + q[k]); });
+          return [nw(x.host) + '<br><span class="m">Windows account ' + esc(x.result.windows_user || '-') + '</span>', esc(TK[x.tool] ? TK[x.tool][0] : x.tool) + '<br><span class="m">' + esc(win(x)) + '</span>', nw(lb(x.result)[1]), '<ul>' + d.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'];
+        })) : '<p>No PC has answered yet.</p>') +
+        '<h2>Timeline</h2>' + (ev.length ? tb(['Time', 'PC', 'Event', 'Detail'], ev.slice(0, 1000).map(function (x) { return [nw(when(x.t)), nw(x.host), esc(x.event), esc([x.who, x.detail].filter(Boolean).join(', '))]; })) + (ev.length > 1000 ? '<p class="m">First 1000 of ' + ev.length + ' events. The CSV export has all of them.</p>' : '') : '<p>No events in the time windows that were checked.</p>') +
+        (none.length ? '<h2>PCs without a result</h2>' + tb(['PC', 'Check', 'Reason'], none.map(function (p) { return [esc(p.host), esc(TK[p.tool] ? TK[p.tool][0] : p.tool), esc(/Unknown command|unknown tool/i.test(p.message || '') ? 'App update needed' : p.message || (p.status === 'PENDING' ? 'Offline, no answer' : 'No answer'))]; })) : '') +
+        '<h2>Limits of this check</h2><ul><li>Results identify a PC and its Windows account, not the person using it.</li><li>The checks are read only. Every PC that answered showed the notice "Security check in progress" before anything was read.</li>' + used.map(function (t) { return '<li>' + esc(TK[t][0] + ': ' + TK[t][1]) + '</li>'; }).join('') + '</ul>' +
+        '<h2>Integrity</h2><p>' + good.length + ' of ' + ans.length + ' stored results still match the SHA-256 recorded when they were received.' + (good.length < ans.length ? ' <b>Some results do not match. Do not rely on them until this is explained.</b>' : '') + '</p>' +
+        (rows.length ? tb(['Received', 'PC', 'Check', 'SHA-256'], rows.map(function (x) { return [nw(stamp(x.received_at)), nw(x.host), nw(x.tool), '<code>' + esc(x.sha256) + '</code>']; })) : '') +
+        '<div class="sg"><div>Prepared by, name, date</div><div>Witness, name, date</div><div>Reviewed by, name, date</div></div>';
+      printReport(h, 'Forensic report ' + no);
+      ok('Report ready. In the print window choose a printer or Save as PDF.'); if (good.length < ans.length) bad('Some results do not match their SHA-256. See Integrity in the report.');
+      if (!c.closed_at) info('The case is still open. Close it before the final report.');
+    });
+  }
+  function printReport(h, title) {
+    var old = $('fx-report'); if (old) old.remove();
+    if (!$('fx-rcss')) { var c = document.createElement('style'); c.id = 'fx-rcss'; c.textContent = RCSS; document.head.appendChild(c); }
+    var d = document.createElement('div'); d.id = 'fx-report'; d.innerHTML = h; document.body.appendChild(d);
+    var t = document.title; document.title = title;
+    window.addEventListener('afterprint', function f() { window.removeEventListener('afterprint', f); document.title = t; d.remove(); });
+    setTimeout(function () { window.print(); }, 60);
+  }
+
   function confirmLine(q) { return new Promise(function (r) { st.ask = { q: q, done: r }; line(); }); }
   function exec(raw) {
     var l = raw.trim();
@@ -537,10 +653,11 @@
       c = l.split(/[\s|;&<>]+/)[0].toLowerCase();
       if (LINUX.indexOf(c) >= 0 || RO.indexOf(c) >= 0 || (/\|/.test(l) && split(l).length > 1)) return linux(l);
       a = parse(l); c = (a.w[0] || '').toLowerCase();
-      var max = c === 'case' && /^open$/i.test(a.w[1] || '') ? 3 : c === 'case' || c === 'trace' ? 2 : 1;
+      var max = c === 'case' && /^open$/i.test(a.w[1] || '') ? 3 : c === 'case' || c === 'trace' || c === 'report' ? 2 : 1;
       if (WORDS.indexOf(c) >= 0 && a.w.length > max) throw new Error('Not understood: "' + a.w[max] + '". One command per line; use quotes for text with spaces.'); if (a.w[1] && c !== 'help') a.w[1] = a.w[1].toLowerCase();
       if (c === 'help') return help(); if (c === 'case') return caseCmd(a); if (c === 'pcs') return pcsCmd(); if (c === 'trace') return traceCmd(a);
       if (c === 'timeline') return timeline(); if (c === 'export') return exportCsv();
+      if (c === 'report') return reportCmd(a); if (c === 'waiting') return waitingCmd(); if (c === 'cancel') return cancelCmd();
       if (c === 'history') { st.hist.forEach(function (x, i) { put('  ' + s('d', pad(i + 1, 4)) + esc(x)); }); return; }
       if (c === 'clear') { clear(); return; }
       if (c === 'lock' || c === 'exit') { st.q = []; setTimeout(function () { lock('Locked.'); }, 0); return; }
