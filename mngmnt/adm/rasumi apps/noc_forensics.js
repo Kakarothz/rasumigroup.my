@@ -215,14 +215,14 @@
           (x.result.events || []).forEach(function (e) { put('    ' + esc(pad(hms(e.t), 11) + pad(x.host, 20) + pad(e.event, 18) + (e.account || '-') + (e.detail ? '  ' + e.detail : ''))); });
           if (!(x.result.events || []).length) put('    ' + esc(pad('-', 11) + pad(x.host, 20)) + s(lb(x.result)[0], lb(x.result)[1]));
         });
-        done.forEach(function (x) { var q = x.result.sources || {}; Object.keys(q).forEach(function (k) { if (!/^(read|no events)$/.test(q[k])) warn(x.host + ', ' + k + ' log: ' + q[k]); }); });
+        done.forEach(function (x) { var q = x.result.sources || {}; Object.keys(q).forEach(function (k) { if (!/^(read|no events)$/.test(q[k])) warn(x.host + ', ' + k + ' log: ' + q[k] + (k === 'security' ? ' (lock, unlock and remote sign-in are not shown)' : '')); }); });
       }
       put('');
       done.forEach(function (x) { if (x.result.truncated) warn(x.host + ': only the first 300 entries are kept. Use a shorter time window.'); });
     }
     fail.forEach(function (x) { warn(x.host + ': ' + (/Unknown command/i.test(x.message || '') ? 'app update needed' : (x.message || x.status))); });
     if (left.length) warn('Waiting: ' + left.map(function (x) { return x.host; }).join(', ') + '. They run if the app opens within 30 minutes; see timeline.');
-    if (done.length) { warn('Results identify a PC and its Windows account, not the person using it.'); ok('Saved to case ' + st.kase.case_no + ' (SHA-256 recorded)'); }
+    if (done.length) { warn('Results identify a PC and its Windows account, not the person using it.'); ok('Saved in ~/forensic/cases/' + st.kase.case_no + ' (SHA-256 recorded)'); }
   }
   function flat(rows) {
     var o = [];
@@ -337,7 +337,7 @@
     return Promise.all(args.map(function (x) { return x.q ? [x.v] : expand(x.v); })).then(function (l) {
       return Promise.all([].concat.apply([], l).map(function (n) {
         if (n === '-') return { n: '-', t: input || '' };
-        return node(path(n)).then(function (d) { if (!d) throw new Error(cmd + ': ' + n + ': No such file or directory'); if (d.dir) throw new Error(cmd + ': ' + n + ': Is a directory'); return { n: n, t: d.text }; });
+        return node(path(n)).then(function (d) { if (!d) throw new Error(cmd + ': ' + n + ': No such file or directory' + (st.kase && /^(case\.txt|(webmail|logon|timeline|results)\.csv)$/.test(n) ? '. Go to the case first: cd ~/forensic/cases/' + st.kase.case_no : '')); if (d.dir) throw new Error(cmd + ': ' + n + ': Is a directory'); return { n: n, t: d.text }; });
       }));
     });
   }
