@@ -50,7 +50,7 @@
   function my(sec) { var d = new Date((Number(sec) + 28800) * 1000); return { d: d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate()), t: two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()) + ':' + two(d.getUTCSeconds()) }; }
   function hms(sec) { return sec == null ? '-' : my(sec).t; }
   function cwd() { return st.kase ? '~/cases/' + st.kase.case_no : '~'; }
-  function p1() { return s('k', '┌──(') + s('u', 'mustaqim㉿rasumi') + s('k', ')-[') + s('w', cwd()) + s('k', ']'); }
+  function p1() { return s('k', '┌──(') + s('u', 'superadmin㉿rasumi') + s('k', ')-[') + s('w', cwd()) + s('k', ']'); }
   function p2() { return s('k', '└─') + s('u', '$') + ' '; }
   function colour(line) {
     return line.split(/(\s+)/).map(function (w, i) { return i === 0 ? s('c', w) : /^--/.test(w) ? s('o', w) : esc(w); }).join('');
@@ -285,7 +285,7 @@
   function head() {
     var b = $('fx-badge'); if (b) { b.className = 'r-badge ' + (st.kase ? 'r-badge-ok' : 'r-badge-muted'); b.textContent = st.kase ? 'CASE OPEN · ' + st.kase.case_no : 'NO CASE OPEN'; }
     var e = $('fx-exp'); if (e) e.style.display = st.kase ? '' : 'none';
-    var t = $('fx-title'); if (t) t.textContent = 'mustaqim@rasumi: ' + cwd();
+    var t = $('fx-title'); if (t) t.textContent = 'superadmin@rasumi: ' + cwd();
     if (!st.busy) { var p = $('fx-p1'); if (p && !st.ask) p.innerHTML = p1(); }
   }
   function render() {
