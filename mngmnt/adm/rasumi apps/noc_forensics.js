@@ -36,7 +36,7 @@
   /* tool: [title, note printed under the result] */
   var TK = {
     webmail: ['Webmail visits', 'No visit is not proof that the mailbox was not opened: history can be deleted, private windows are not recorded, and mail programs are not covered (use trace mail).'],
-    mail: ['Mail programs', 'Windows keeps only the last time a program was opened. Company mailboxes are named; other accounts are only counted.'],
+    mail: ['Mail programs', 'Windows keeps only the last time a program was used. Company mailboxes are named; other accounts are only counted.'],
     logon: ['Windows sign-in events', ''],
     network: ['Network connections', 'The public IP comes from the Rasumi Apps sign-ins of that PC. Several PCs can share one public IP.'],
     usb: ['USB drives and phones', 'Windows keeps the first use, the last connect and the last removal of each device, not every one. No event is not proof that no USB was used.'],
@@ -260,7 +260,7 @@
   function when(t) { var m = my(t); return m.d + ' ' + m.t; }
   function mailLines(r) {
     var o = (r.accounts || []).map(function (a) { return a.account + ' in ' + a.program + (a.server ? ', ' + a.server : '') + (a.last ? ', last change ' + when(a.last) : ''); });
-    (r.programs || []).forEach(function (p) { o.push(p.program + ' last opened ' + (p.last ? when(p.last) : 'unknown') + (p.program === 'Outlook' || p.program === 'Thunderbird' ? '' : ' (its accounts cannot be read)')); });
+    (r.programs || []).forEach(function (p) { o.push(p.program + ' last used ' + (p.last ? when(p.last) : 'unknown') + (p.program === 'Outlook' || p.program === 'Thunderbird' ? '' : ' (its accounts cannot be read)')); });
     if (r.other_accounts) o.push(r.other_accounts + ' other account' + (r.other_accounts > 1 ? 's' : '') + ', not named');
     return o;
   }
@@ -275,7 +275,7 @@
       if (!q.length) o.push('no app sign-in near this time, so the public IP is not known');
     }
     if (r.tool === 'usb') { if (r.devices_known) o.push(r.devices_known + ' USB device' + (r.devices_known > 1 ? 's' : '') + ' known to this PC'); if (r.used_later) o.push(r.used_later + ' of them used again after the window, so an earlier use can be missing'); }
-    if (r.tool === 'files') o.push((r.in_bin || 0) + ' file' + (r.in_bin === 1 ? '' : 's') + ' in the Recycle Bin now');
+    if (r.tool === 'files') o.push((r.in_bin || 0) + ' item' + (r.in_bin === 1 ? '' : 's') + ' in the Recycle Bin now');
     if (r.tool === 'mail') o = mailLines(r);
     return o;
   }
@@ -620,7 +620,7 @@
           var q = x.result.sources || {}; Object.keys(q).forEach(function (k) { if (!/^(read$|no events$|error)/.test(q[k])) d.push(k + ' log: ' + q[k]); });
           return [nw(x.host) + '<br><span class="m">Windows account ' + esc(x.result.windows_user || '-') + '</span>', esc(TK[x.tool] ? TK[x.tool][0] : x.tool) + '<br><span class="m">' + esc(win(x)) + '</span>', nw(lb(x.result)[1]), '<ul>' + d.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'];
         })) : '<p>No PC has answered yet.</p>') +
-        '<h2>Timeline</h2>' + (ev.length ? tb(['Time', 'PC', 'Event', 'Detail'], ev.slice(0, 1000).map(function (x) { return [nw(when(x.t)), nw(x.host), esc(x.event), esc([x.who, x.detail].filter(Boolean).join(', '))]; })) + (ev.length > 1000 ? '<p class="m">First 1000 of ' + ev.length + ' events. The CSV export has all of them.</p>' : '') : '<p>No events in the time windows that were checked.</p>') +
+        '<h2>Timeline</h2>' + (ev.length ? tb(['Time', 'PC', 'Event', 'Detail'], ev.slice(0, 1000).map(function (x) { return [nw(when(x.t)), nw(x.host), x.event.length < 24 ? nw(x.event) : esc(x.event), esc([x.who, x.detail].filter(Boolean).join(', '))]; })) + (ev.length > 1000 ? '<p class="m">First 1000 of ' + ev.length + ' events. The CSV export has all of them.</p>' : '') : '<p>No events in the time windows that were checked.</p>') +
         (none.length ? '<h2>PCs without a result</h2>' + tb(['PC', 'Check', 'Reason'], none.map(function (p) { return [esc(p.host), esc(TK[p.tool] ? TK[p.tool][0] : p.tool), esc(/Unknown command|unknown tool/i.test(p.message || '') ? 'App update needed' : p.message || (p.status === 'PENDING' ? 'Offline, no answer' : 'No answer'))]; })) : '') +
         '<h2>Limits of this check</h2><ul><li>Results identify a PC and its Windows account, not the person using it.</li><li>The checks are read only. Every PC that answered showed the notice "Security check in progress" before anything was read.</li>' + used.map(function (t) { return '<li>' + esc(TK[t][0] + ': ' + TK[t][1]) + '</li>'; }).join('') + '</ul>' +
         '<h2>Integrity</h2><p>' + good.length + ' of ' + ans.length + ' stored results still match the SHA-256 recorded when they were received.' + (good.length < ans.length ? ' <b>Some results do not match. Do not rely on them until this is explained.</b>' : '') + '</p>' +
