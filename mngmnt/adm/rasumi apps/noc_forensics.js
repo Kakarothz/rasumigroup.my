@@ -3,7 +3,10 @@
    Read only and fixed tools: what is typed here is parsed, never run as a script. Each run is recorded (fx_run_begin),
    sent as one signed FORENSIC command per PC (send-command) and comes back as an append-only result (fx_poll).
    The PC shows "Security check in progress" before anything is read (src/forensics.py + main.py in Rasumi Apps).
-   Database: sql/security/fx_forensics_v1.sql. */
+   Locked: the terminal opens only after its own password (fx_unlock), checked on the server for this sign-in session;
+   it locks again when the tab is left, after 15 idle minutes, or with `lock`. Setting the password needs a 2FA code.
+   Linux commands (ls, cat, grep ...) work on the saved cases only, inside this page. Nothing can be written or removed.
+   Database: sql/security/fx_forensics_v1.sql, fx_forensics_v2_lock.sql. */
 (function () {
   'use strict';
   var ROUTE = 'r-sec-forensics';
@@ -15,11 +18,15 @@
     ['case open', 'Start a case', 'case open IR-YEAR-001 --ref "" --witness ""'],
     ['case close', 'End the case', 'case close'],
     ['pcs', 'PCs that can be checked', 'pcs'],
+    ['ls / cat / grep', 'Read the saved case files', 'ls'],
+    ['lock', 'Lock the terminal', 'lock'],
     ['help', 'All commands and options', 'help']
   ];
-  var WORDS = ['help', 'case', 'case open', 'case close', 'case status', 'pcs', 'trace', 'trace webmail', 'trace logon', 'timeline', 'export', 'history', 'clear'];
+  var WORDS = ['help', 'case', 'case open', 'case close', 'case status', 'pcs', 'trace', 'trace webmail', 'trace logon', 'timeline', 'export', 'history', 'clear', 'lock', 'exit', 'passwd'];
+  var LINUX = 'ls cd pwd tree cat less more head tail grep sort uniq wc cut sha256sum find echo whoami hostname uname date man'.split(' ');
+  var RO = 'rm mv cp touch mkdir rmdir chmod chown nano vi vim tee dd ln sed truncate shred'.split(' ');
   var OPTS = ['--date', '--from', '--to', '--pc', '--ref', '--witness'];
-  var st = { log: '', kase: null, pcs: [], loaded: false, busy: false, hist: [], hi: 0, ask: null, stop: false, q: [] };
+  var st = { log: '', kase: null, pcs: [], loaded: false, busy: false, hist: [], hi: 0, ask: null, stop: false, q: [], open: false, dir: [], cache: {}, idle: null };
 
   var CSS =
     '.fx-wrap{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px}' +
@@ -32,6 +39,7 @@
     '.fx-t .k{color:#49c49a}.fx-t .u{color:#4d8dff;font-weight:700}.fx-t .c{color:#4fe08a}.fx-t .o{color:#ffd166}.fx-t .d{color:#7f8496}.fx-t .r{color:#ff5d78;font-weight:700}.fx-t .y{color:#ffb454}.fx-t .g{color:#4fe08a}.fx-t .b{color:#7dc4ff}.fx-t .w{font-weight:700;color:#fff}' +
     '.fx-line{display:flex;align-items:baseline}.fx-line>span{white-space:pre;flex:none}' +
     '#rasumi-container .fx-in{flex:1;min-width:0;background:none!important;border:0!important;outline:0!important;box-shadow:none!important;padding:0!important;margin:0;height:auto!important;font:inherit!important;color:#e6e6ea!important;caret-color:#e6e6ea}' +
+    '.fx-pw{-webkit-text-security:disc}' +
     '.fx-side{border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px;background:rgba(255,255,255,.02);height:calc(100vh - 212px);min-height:300px;box-sizing:border-box;overflow:auto}' +
     '.fx-side h4{margin:4px 4px 8px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#8b93a7}' +
     '.fx-tool{padding:6px 8px;border-radius:7px;cursor:pointer}.fx-tool:hover{background:rgba(217,119,87,.14)}.fx-tool:hover b{color:#ff9d78}' +
@@ -49,7 +57,7 @@
   /* all times are Malaysia time (UTC+8), whatever the browser is set to */
   function my(sec) { var d = new Date((Number(sec) + 28800) * 1000); return { d: d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate()), t: two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()) + ':' + two(d.getUTCSeconds()) }; }
   function hms(sec) { return sec == null ? '-' : my(sec).t; }
-  function cwd() { return st.kase ? '~/cases/' + st.kase.case_no : '~'; }
+  function cwd() { return ['~'].concat(st.dir).join('/'); }
   function p1() { return s('k', '┌──(') + s('u', 'superadmin㉿rasumi') + s('k', ')-[') + s('w', cwd()) + s('k', ']'); }
   function p2() { return s('k', '└─') + s('u', '$') + ' '; }
   function colour(line) {
@@ -62,7 +70,7 @@
 
   function rpc(fn, args) {
     var c = sb(); if (!c) return Promise.reject(new Error('Not connected yet. Try again.'));
-    return Promise.resolve(c.rpc(fn, args || {})).then(function (r) { if (r.error) throw new Error(r.error.message); return r.data; });
+    return Promise.resolve(c.rpc(fn, args || {})).then(function (r) { if (r.error) { if (r.error.message === 'LOCKED') { st.open = false; setTimeout(gate, 0); throw new Error('Locked. Enter the password again.'); } throw new Error(r.error.message); } touch(); return r.data; });
   }
   function send(cmds) {
     return sb().functions.invoke('send-command', { body: { commands: cmds } }).then(function (r) {
@@ -111,14 +119,18 @@
     put('    ' + s('o', pad('--pc NAME', 24)) + 'One PC, several with commas, or all');
     put(s('w', 'RESULTS'));
     put(row('timeline', 'All results of the case, in time order')); put(row('export', 'CSV file, with SHA-256'));
+    put(s('w', 'LINUX') + s('d', '   read only, on the saved case files; | works, for example: cat timeline.csv | grep KAKAROTH | wc -l'));
+    put(row('ls cd pwd tree find', 'Move around the case folders')); put(row('cat less head tail', 'Read a file'));
+    put(row('grep sort uniq wc cut', 'Search and count')); put(row('sha256sum', 'Checksum of a file')); put(row('man NAME', 'Options of one command'));
     put(s('w', 'OTHER')); put(row('pcs', 'PCs that can be checked')); put(row('history / clear', 'Past commands / clean the screen'));
+    put(row('lock (exit)', 'Lock the terminal')); put(row('passwd', 'Change the terminal password (needs a 2FA code)'));
   }
   function caseCmd(a) {
     var sub = a.w[1];
     if (sub === 'open') {
-      return rpc('fx_case_open', { p_no: a.w[2] || '', p_ref: a.o.ref || '', p_witness: a.o.witness || '' }).then(function (c) { st.kase = c; head(); ok('Case ' + c.case_no + ' opened. Every command is recorded.'); });
+      return rpc('fx_case_open', { p_no: a.w[2] || '', p_ref: a.o.ref || '', p_witness: a.o.witness || '' }).then(function (c) { st.kase = c; st.cache = {}; st.dir = ['cases', c.case_no]; head(); ok('Case ' + c.case_no + ' opened. Every command is recorded.'); });
     }
-    if (sub === 'close') return rpc('fx_case_close').then(function (c) { st.kase = null; head(); ok('Case ' + c.case_no + ' closed.'); });
+    if (sub === 'close') return rpc('fx_case_close').then(function (c) { st.kase = null; st.cache = {}; head(); ok('Case ' + c.case_no + ' closed. Its files stay in ~/cases/' + c.case_no); });
     if (sub === 'status' || !sub) {
       if (!st.kase) { info('No case is open.'); return; }
       var t = my(Date.parse(st.kase.opened_at) / 1000);
@@ -185,6 +197,7 @@
     return tick().then(function () { bar.remove(); show(last, tool); }, function (e) { bar.remove(); throw e; });
   }
   function show(rows, tool) {
+    st.cache = {};
     var done = rows.filter(function (x) { return x.result; }).sort(function (a, b) { return lb(a.result)[2] - lb(b.result)[2] || a.host.localeCompare(b.host); });
     var fail = rows.filter(function (x) { return !x.result && isDone(x); }), left = rows.filter(function (x) { return !isDone(x); });
     ok(done.length + '/' + rows.length + ' done');
@@ -232,6 +245,251 @@
     });
   }
   function csvq(v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v) && v !== '-') v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  /* ───────── case files (built from the saved results; ls, cat, grep ... read these) ───────── */
+  function stamp(iso) { var m = my(Date.parse(iso) / 1000); return m.d + ' ' + m.t; }
+  function csvOf(no, ev) { return [['time_myt', 'device', 'source', 'event', 'account', 'detail']].concat(ev.map(function (x) { var m = my(x.t); return [m.d + ' ' + m.t, x.host, x.tool, x.event, x.who, x.detail]; })).map(function (r) { return r.map(csvq).join(','); }).join('\n') + '\n'; }
+  function getCases() { return st.cache._ ? Promise.resolve(st.cache._) : rpc('fx_case_list').then(function (d) { return (st.cache._ = d || []); }); }
+  function getFiles(no) {
+    if (st.cache[no]) return Promise.resolve(st.cache[no]);
+    return Promise.all([getCases(), rpc('fx_case_files', { p_no: no })]).then(function (z) {
+      var c = z[0].filter(function (x) { return x.case_no === no; })[0], rows = z[1] || [], ev = flat(rows), f = {};
+      f['case.txt'] = ['case      ' + no, 'status    ' + (c.closed_at ? 'closed ' + stamp(c.closed_at) : 'open'), 'ref       ' + c.ref, 'witness   ' + c.witness, 'opened    ' + stamp(c.opened_at) + ' MYT', ''].join('\n');
+      ['webmail', 'logon'].forEach(function (t) { if (rows.some(function (r) { return r.tool === t; })) f[t + '.csv'] = csvOf(no, ev.filter(function (x) { return x.tool === t; })); });
+      if (rows.length) {
+        f['timeline.csv'] = csvOf(no, ev);
+        f['results.csv'] = [['received_myt', 'device', 'source', 'result', 'window_from', 'window_to', 'sha256']].concat(rows.map(function (r) { return [stamp(r.received_at), r.host, r.tool, lb(r.result)[1], stamp(r.from), stamp(r.to), r.sha256]; })).map(function (r) { return r.map(csvq).join(','); }).join('\n') + '\n';
+      }
+      return (st.cache[no] = { t: c.closed_at || (rows.length ? rows[rows.length - 1].received_at : c.opened_at), f: f });
+    });
+  }
+  function path(a) {                                        /* -> array of names under ~ ; null = outside */
+    var p = a == null || a === '~' ? [] : /^~\//.test(a) ? [] : /^\/home\/superadmin(\/|$)/.test(a) ? [] : /^\//.test(a) ? null : st.dir.slice();
+    if (!p) return null;
+    var rest = a == null || a === '~' ? '' : a.replace(/^~\//, '').replace(/^\/home\/superadmin\/?/, '');
+    for (var i = 0, q = rest.split('/'); i < q.length; i++) { if (!q[i] || q[i] === '.') continue; if (q[i] === '..') { if (!p.length) return null; p.pop(); } else p.push(q[i]); }
+    return p;
+  }
+  /* node of a path: {dir:[{n,dir,size,t}]} or {text,t} ; null = not there */
+  function node(p) {
+    if (!p) return Promise.resolve(null);
+    if (!p.length) return Promise.resolve({ dir: [{ n: 'cases', dir: true }] });
+    if (p[0] !== 'cases' || p.length > 3) return Promise.resolve(null);
+    return getCases().then(function (cs) {
+      if (p.length === 1) return { dir: cs.map(function (c) { return { n: c.case_no, dir: true, t: c.closed_at || c.opened_at }; }).sort(function (a, b) { return a.n < b.n ? -1 : 1; }) };
+      if (!cs.some(function (c) { return c.case_no === p[1]; })) return null;
+      return getFiles(p[1]).then(function (g) {
+        if (p.length === 2) return { dir: Object.keys(g.f).sort().map(function (n) { return { n: n, size: new TextEncoder().encode(g.f[n]).length, t: g.t }; }) };
+        return Object.prototype.hasOwnProperty.call(g.f, p[2]) ? { text: g.f[p[2]], t: g.t } : null;
+      });
+    });
+  }
+  function globRe(g) { return new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$'); }
+  function expand(a) {                                      /* *.csv in the last part of a path */
+    var i = a.lastIndexOf('/'), base = a.slice(i + 1); if (!/[*?]/.test(base)) return Promise.resolve([a]);
+    return node(path(i < 0 ? '.' : a.slice(0, i) || '/')).then(function (d) {
+      var m = d && d.dir ? d.dir.filter(function (x) { return globRe(base).test(x.n); }).map(function (x) { return a.slice(0, i + 1) + x.n; }) : []; return m.length ? m : [a];
+    });
+  }
+  function split(l) {                                       /* "a | b" -> [[{v,q}..],[..]] */
+    var out = [[]], cur = null, q = null, was = false;
+    function end() { if (cur != null) out[out.length - 1].push({ v: cur, q: was }); cur = null; was = false; }
+    for (var i = 0; i < l.length; i++) {
+      var ch = l[i];
+      if (q) { if (ch === q) q = null; else cur += ch; continue; }
+      if (ch === '"' || ch === "'") { q = ch; was = true; if (cur == null) cur = ''; continue; }
+      if (/\s/.test(ch)) { end(); continue; }
+      if (ch === '|') { end(); if (l[i + 1] === '|') throw new Error('|| is not supported.'); out.push([]); continue; }
+      if (ch === '>') throw new Error('Read-only file system: cannot write files. Use export to download.');
+      if (/[;&<`]/.test(ch) || (ch === '$' && l[i + 1] === '(')) throw new Error('"' + ch + '" is not supported here. One command per line, | is fine.');
+      cur = (cur == null ? '' : cur) + ch;
+    }
+    if (q) throw new Error('A quote is not closed.'); end();
+    if (out.some(function (x) { return !x.length; })) throw new Error('syntax error near "|"');
+    return out;
+  }
+  function lines(t) { if (!t) return []; var a = t.split('\n'); if (a[a.length - 1] === '') a.pop(); return a; }
+  function text(a) { return a.length ? a.join('\n') + '\n' : ''; }
+  /* options: flags = letters without a value, vals = letters with a value */
+  function opt(cmd, a, flags, vals) {
+    var o = {}, r = [], end = false;
+    for (var i = 0; i < a.length; i++) {
+      var v = a[i].v;
+      if (end || a[i].q || v[0] !== '-' || v === '-') { r.push(a[i]); continue; }
+      if (v === '--') { end = true; continue; }
+      if (/^-\d+$/.test(v) && vals.indexOf('n') >= 0) { o.n = v.slice(1); continue; }
+      if (/^--/.test(v)) throw new Error(cmd + ': unrecognized option ' + v + '. Type man ' + cmd + '.');
+      for (var k = 1; k < v.length; k++) {
+        if (flags.indexOf(v[k]) >= 0) o[v[k]] = true;
+        else if (vals.indexOf(v[k]) >= 0) { var x = v.slice(k + 1) || (a[i + 1] && a[++i].v); if (x == null || x === '') throw new Error(cmd + ': option -' + v[k] + ' needs a value.'); o[v[k]] = x; break; }
+        else throw new Error(cmd + ': invalid option -' + v[k] + '. Type man ' + cmd + '.');
+      }
+    }
+    return { o: o, a: r };
+  }
+  function num(cmd, v, d) { if (v == null) return d; if (!/^\d{1,6}$/.test(v)) throw new Error(cmd + ': invalid number ' + v); return +v; }
+  function read(cmd, args, input) {                         /* -> [{n,t}] files, or the piped text */
+    if (!args.length) { if (input == null) throw new Error(cmd + ': which file? Type ls to see the files.'); return Promise.resolve([{ n: '-', t: input }]); }
+    return Promise.all(args.map(function (x) { return x.q ? [x.v] : expand(x.v); })).then(function (l) {
+      return Promise.all([].concat.apply([], l).map(function (n) {
+        if (n === '-') return { n: '-', t: input || '' };
+        return node(path(n)).then(function (d) { if (!d) throw new Error(cmd + ': ' + n + ': No such file or directory'); if (d.dir) throw new Error(cmd + ': ' + n + ': Is a directory'); return { n: n, t: d.text }; });
+      }));
+    });
+  }
+  var MAN = {
+    ls: 'ls [-l] [-a] [PATH]   list a folder', cd: 'cd [PATH]   go to a folder; cd alone goes to ~, cd .. goes up', pwd: 'pwd   show the current folder', tree: 'tree [PATH]   folders and files as a tree',
+    find: 'find [PATH] [-name "*.csv"]   list files below a folder', cat: 'cat [-n] FILE...   show files', less: 'less FILE   same as cat here; scroll with the mouse', more: 'more FILE   same as cat here',
+    head: 'head [-n 10] FILE   first lines', tail: 'tail [-n 10] FILE   last lines', grep: 'grep [-i -v -n -c -w -F] PATTERN [FILE...]   lines that match (JavaScript regular expression; -F = plain text)',
+    sort: 'sort [-r] [-n] [-u] [-t ,] [-k 2] [FILE]   sort lines; -t separator, -k column', uniq: 'uniq [-c] [-d] [FILE]   join equal lines next to each other; -c counts', wc: 'wc [-l] [-w] [-c] [FILE...]   lines, words, bytes',
+    cut: 'cut -d , -f 1,3-4 [FILE]   columns', sha256sum: 'sha256sum [FILE...]   SHA-256 of the file as shown here', echo: 'echo TEXT', whoami: 'whoami', hostname: 'hostname', uname: 'uname [-a]', date: 'date   Malaysia time', man: 'man NAME   help of one command'
+  };
+  function lsLine(x) { return (x.dir ? 'dr-xr-xr-x' : '-r--r--r--') + ' superadmin ' + ('       ' + (x.dir ? '-' : x.size)).slice(-8) + '  ' + (x.t ? stamp(x.t).slice(0, 16) : '                ') + '  '; }
+  /* each returns text; `last` = output goes to the screen (then ls may colour) */
+  var RUN = {
+    pwd: function () { return '/home/superadmin' + (st.dir.length ? '/' + st.dir.join('/') : '') + '\n'; },
+    cd: function (a) { if (a.length > 1) throw new Error('cd: too many arguments'); var v = a.length ? a[0].v : '~', p = path(v); return node(p).then(function (d) { if (!d) throw new Error('cd: ' + v + ': No such file or directory'); if (!d.dir) throw new Error('cd: ' + v + ': Not a directory'); st.dir = p; head(); return ''; }); },
+    ls: function (a, _i, last) {
+      var z = opt('ls', a, 'lah1tr', ''), l = z.o.l, list = z.a.length ? z.a : [{ v: '.' }];
+      return Promise.all(list.map(function (x) { return x.q ? [x.v] : expand(x.v); })).then(function (e) { list = [].concat.apply([], e); return Promise.all(list.map(function (n) { return node(path(n)); })); }).then(function (ds) {
+        var html = [], plain = [];
+        ds.forEach(function (d, i) {
+          if (!d) throw new Error("ls: cannot access '" + list[i] + "': No such file or directory");
+          var it = d.dir || [{ n: list[i], size: new TextEncoder().encode(d.text).length, t: d.t }];
+          if (ds.length > 1 && d.dir) { html.push(esc(list[i]) + ':'); plain.push(list[i] + ':'); }
+          var nm = function (x) { return x.dir ? s('u', x.n) : esc(x.n); };
+          if (l) it.forEach(function (x) { html.push(esc(lsLine(x)) + nm(x)); plain.push(lsLine(x) + x.n); });
+          else { if (it.length) html.push(it.map(nm).join('  ')); it.forEach(function (x) { plain.push(x.n); }); }
+        });
+        return last ? { html: html.join('\n') } : text(plain);
+      });
+    },
+    tree: function (a, _i, last) {
+      var v = a.length ? a[0].v : '.', p0 = path(v), h = [last ? s('u', v) : v];
+      function walk(p, pre) { return node(p).then(function (d) { if (!d || !d.dir) return; return d.dir.reduce(function (q, x, i) { return q.then(function () { var end = i === d.dir.length - 1; h.push((last ? esc(pre) : pre) + (end ? '└── ' : '├── ') + (last ? (x.dir ? s('u', x.n) : esc(x.n)) : x.n)); return x.dir ? walk(p.concat(x.n), pre + (end ? '    ' : '│   ')) : null; }); }, Promise.resolve()); }); }
+      return node(p0).then(function (d) { if (!d) throw new Error('tree: ' + v + ': No such file or directory'); return walk(p0, ''); }).then(function () { return last ? { html: h.join('\n') } : text(h); });
+    },
+    find: function (a) {
+      var v = '.', re = null, i = 0; if (a.length && a[0].v[0] !== '-') { v = a[0].v; i = 1; }
+      for (; i < a.length; i++) { if (a[i].v === '-name' && a[i + 1]) re = globRe(a[++i].v); else throw new Error('find: only -name "PATTERN" is supported.'); }
+      var out = [];
+      function walk(p, n) { var b = n.split('/').pop(); if (!re || re.test(b)) out.push(n); return node(p).then(function (d) { return d && d.dir ? d.dir.reduce(function (q, x) { return q.then(function () { return walk(p.concat(x.n), n.replace(/\/$/, '') + '/' + x.n); }); }, Promise.resolve()) : null; }); }
+      return node(path(v)).then(function (d) { if (!d) throw new Error("find: '" + v + "': No such file or directory"); return walk(path(v), v); }).then(function () { return text(out); });
+    },
+    cat: function (a, i) { var z = opt('cat', a, 'n', ''); return read('cat', z.a, i).then(function (f) { var t = f.map(function (x) { return x.t; }).join(''); return z.o.n ? text(lines(t).map(function (x, k) { return ('     ' + (k + 1)).slice(-6) + '  ' + x; })) : t; }); },
+    head: function (a, i) { var z = opt('head', a, '', 'n'), n = num('head', z.o.n, 10); return read('head', z.a, i).then(function (f) { return f.map(function (x) { return (f.length > 1 ? '==> ' + x.n + ' <==\n' : '') + text(lines(x.t).slice(0, n)); }).join(f.length > 1 ? '\n' : ''); }); },
+    tail: function (a, i) { var z = opt('tail', a, '', 'n'), n = num('tail', z.o.n, 10); return read('tail', z.a, i).then(function (f) { return f.map(function (x) { return (f.length > 1 ? '==> ' + x.n + ' <==\n' : '') + text(n ? lines(x.t).slice(-n) : []); }).join(f.length > 1 ? '\n' : ''); }); },
+    grep: function (a, i) {
+      var z = opt('grep', a, 'ivncwFE', 'e'), pat = z.o.e; if (pat == null) { if (!z.a.length) throw new Error('grep: a pattern is needed. Type man grep.'); pat = z.a.shift().v; }
+      if (pat.length > 200) throw new Error('grep: pattern too long');
+      if (z.o.F) pat = pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); if (z.o.w) pat = '\\b(?:' + pat + ')\\b';
+      var re; try { re = new RegExp(pat, z.o.i ? 'i' : ''); } catch (e) { throw new Error('grep: invalid pattern'); }
+      return read('grep', z.a, i).then(function (f) {
+        return f.map(function (x) {
+          var pre = f.length > 1 ? x.n + ':' : '', m = []; lines(x.t).forEach(function (l, k) { if (re.test(l) !== !!z.o.v) m.push(pre + (z.o.n ? k + 1 + ':' : '') + l); });
+          return z.o.c ? pre + m.length + '\n' : text(m);
+        }).join('');
+      });
+    },
+    sort: function (a, i) {
+      var z = opt('sort', a, 'rnu', 'tk'), k = z.o.k != null ? num('sort', String(z.o.k).split(',')[0], 1) - 1 : null;
+      return read('sort', z.a, i).then(function (f) {
+        var l = lines(f.map(function (x) { return x.t; }).join('')), key = function (x) { return k == null ? x : (z.o.t ? x.split(z.o.t) : x.trim().split(/\s+/)).slice(k).join(z.o.t || ' '); };
+        l = l.map(function (x, n) { return { x: x, k: key(x), n: n }; }).sort(function (p, q) { var c = z.o.n ? (parseFloat(p.k) || 0) - (parseFloat(q.k) || 0) : p.k < q.k ? -1 : p.k > q.k ? 1 : 0; c = c || (p.x < q.x ? -1 : p.x > q.x ? 1 : 0); return (z.o.r ? -c : c) || p.n - q.n; }).map(function (x) { return x.x; });
+        return text(z.o.u ? l.filter(function (x, n) { return l.indexOf(x) === n; }) : l);
+      });
+    },
+    uniq: function (a, i) { var z = opt('uniq', a, 'cd', ''); return read('uniq', z.a, i).then(function (f) { var o = []; lines(f.map(function (x) { return x.t; }).join('')).forEach(function (x) { var p = o[o.length - 1]; if (p && p.x === x) p.c++; else o.push({ x: x, c: 1 }); }); return text(o.filter(function (x) { return !z.o.d || x.c > 1; }).map(function (x) { return z.o.c ? ('      ' + x.c).slice(-7) + ' ' + x.x : x.x; })); }); },
+    wc: function (a, i) {
+      var z = opt('wc', a, 'lwc', ''), all = !z.o.l && !z.o.w && !z.o.c;
+      return read('wc', z.a, i).then(function (f) {
+        var tot = [0, 0, 0], out = f.map(function (x) { var c = [(x.t.match(/\n/g) || []).length, (x.t.match(/\S+/g) || []).length, new TextEncoder().encode(x.t).length]; c.forEach(function (v, n) { tot[n] += v; }); return [c, x.n]; });
+        if (out.length > 1) out.push([tot, 'total']);
+        return text(out.map(function (o) { var v = o[0].filter(function (_, n) { return all || z.o['lwc'[n]]; }); return (v.length > 1 || out.length > 1 ? v.map(function (q) { return ('       ' + q).slice(-7); }).join('') : String(v[0])) + (o[1] === '-' ? '' : ' ' + o[1]); }));
+      });
+    },
+    cut: function (a, i) {
+      var z = opt('cut', a, '', 'df'), d = z.o.d || '\t'; if (!z.o.f) throw new Error('cut: -f is needed, for example cut -d , -f 1,3'); if (d.length !== 1) throw new Error('cut: the delimiter must be one character');
+      var r = String(z.o.f).split(',').map(function (x) { var m = /^(\d*)(-?)(\d*)$/.exec(x); if (!m || (!m[1] && !m[3])) throw new Error('cut: invalid field list'); return m[2] ? [+(m[1] || 1), +(m[3] || 1e9)] : [+m[1], +m[1]]; });
+      return read('cut', z.a, i).then(function (f) { return text(lines(f.map(function (x) { return x.t; }).join('')).map(function (l) { return l.indexOf(d) < 0 ? l : l.split(d).filter(function (_, n) { return r.some(function (q) { return n + 1 >= q[0] && n + 1 <= q[1]; }); }).join(d); })); });
+    },
+    sha256sum: function (a, i) { return read('sha256sum', opt('sha256sum', a, '', '').a, i).then(function (f) { return Promise.all(f.map(function (x) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(x.t)).then(function (h) { return Array.from(new Uint8Array(h)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('') + '  ' + x.n; }); })); }).then(text); },
+    echo: function (a) { return a.map(function (x) { return x.v; }).join(' ') + '\n'; },
+    whoami: function () { return 'superadmin\n'; }, hostname: function () { return 'rasumi\n'; },
+    uname: function (a) { return (a.length ? 'Rasumi Forensics, read-only shell (not a Linux system)' : 'Rasumi') + '\n'; },
+    date: function () { var m = my(Date.now() / 1000); return m.d + ' ' + m.t + ' +08 (MYT)\n'; },
+    man: function (a) { var k = a.length ? a[0].v.toLowerCase() : ''; if (!k) throw new Error('What manual page do you want? For example: man grep'); if (!MAN[k]) throw new Error('No manual entry for ' + k + '. Type help.'); return MAN[k] + '\n'; }
+  };
+  RUN.less = RUN.more = RUN.cat;
+  function linux(l) {
+    var seg = split(l);
+    seg.forEach(function (g) {
+      var c = g[0].v.toLowerCase();
+      if (RO.indexOf(c) >= 0) throw new Error(c + ': Read-only file system. Evidence cannot be changed or removed.');
+      if (LINUX.indexOf(c) < 0) throw new Error(WORDS.indexOf(c) >= 0 ? c + ' cannot be used with |. Use the files, for example: cat timeline.csv | grep TEXT' : 'Command not found: ' + c + '. Type help.');
+      if (c === 'cd' && seg.length > 1) throw new Error('cd cannot be used with |.');
+    });
+    return seg.reduce(function (p, g, i) { return p.then(function (inp) { return RUN[g[0].v.toLowerCase()](g.slice(1), inp, i === seg.length - 1); }); }, Promise.resolve(null)).then(function (r) {
+      if (r && r.html != null) { if (r.html) put(r.html); return; }
+      var a = lines(r || ''); if (a.length) put(esc(a.slice(0, 2000).join('\n'))); if (a.length > 2000) warn('Showing 2000 of ' + a.length + ' lines. Use head, grep or export.');
+    });
+  }
+
+  /* ───────── lock ───────── */
+  function touch() { clearTimeout(st.idle); if (st.open) st.idle = setTimeout(function () { if (st.busy) touch(); else lock('Locked after 15 idle minutes.'); }, 15 * 60000); }
+  function lock(msg) {
+    clearTimeout(st.idle); var was = st.open; st.open = false; st.cache = {}; st.q = [];
+    var c = sb(); if (was && c) Promise.resolve(c.rpc('fx_lock')).then(function () { }, function () { });
+    if (window.RS_ROUTE === ROUTE) gate(msg);
+  }
+  /* 2FA code -> server accepts a new password only within 5 minutes of it */
+  function totp(code) {
+    var m = sb().auth.mfa;
+    return m.listFactors().then(function (r) { if (r.error) throw new Error(r.error.message); var f = (r.data.totp || [])[0]; if (!f) throw new Error('No authenticator app is linked to this account.'); return m.challengeAndVerify({ factorId: f.id, code: code }); }).then(function (r) { if (r.error) throw new Error('The 2FA code is not correct.'); });
+  }
+  function gate(msg) {
+    var box = $('fx-lock'), t = $('fx-t'); if (!box || !t) return;
+    t.style.display = 'none'; box.style.display = ''; var sd = $('fx-side'); if (sd) sd.style.visibility = 'hidden'; $('fx-badge').style.display = 'none'; $('fx-exp').style.display = 'none'; $('fx-title').textContent = 'superadmin@rasumi: locked';
+    var log = '', step = null, first = '';
+    function draw(label, hide, note, bad) {
+      box.innerHTML = '<pre>' + s('d', 'Rasumi Forensics') + '\n\n' + log + (note ? s(bad ? 'r' : 'd', note) + '\n' : '') + '</pre><div class="fx-line"><span>' + esc(label) + '</span><input class="fx-in' + (hide ? ' fx-pw' : '') + '" id="fx-pin" type="text" name="fx-terminal" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore aria-label="' + esc(label) + '"></div>';
+      var i = $('fx-pin'); i.focus({ preventScroll: true });
+      i.onkeydown = function (e) { if (e.key !== 'Enter') return; e.preventDefault(); var v = i.value; i.value = ''; i.disabled = true; var f = step; Promise.resolve().then(function () { return f(v); }).catch(function (x) { step = f; draw(label, hide, x.message, true); }); };
+      box.onmouseup = function () { if (!String(window.getSelection())) i.focus({ preventScroll: true }); };
+    }
+    function call(fn, a) { return Promise.resolve(sb().rpc(fn, a || {})).then(function (r) { if (r.error) throw new Error(r.error.message); return r.data; }); }
+    function mins(w) { return 'Too many wrong passwords. Try again in ' + Math.max(1, Math.ceil(w / 60)) + ' min.'; }
+    function askPw(note, bad) {
+      step = function (v) {
+        if (v === 'reset') return setNew('Enter a 2FA code to choose a new password.');
+        return call('fx_unlock', { p_password: v }).then(function (r) {
+          if (r.ok) return opened();
+          askPw(r.reason === 'wait' ? mins(r.wait) : 'Sorry, try again. ' + r.left + ' left.', true);
+        });
+      };
+      draw('[superadmin] password: ', true, note || 'Type the terminal password. Forgot it? Type reset.', bad);
+    }
+    function setNew(note, bad) {
+      step = function (v) { v = v.replace(/\s/g, ''); if (!/^\d{6}$/.test(v)) throw new Error('The 2FA code has 6 digits.'); return totp(v).then(function () { pw1(); }); };
+      draw('2FA code: ', false, note, bad);
+    }
+    function pw1(note) { step = function (v) { if (v.length < 10) throw new Error('At least 10 characters.'); if (v === 'reset') throw new Error('Choose another password.'); first = v; pw2(); }; draw('New password: ', true, note || 'At least 10 characters. Do not use your sign-in password.', !!note); }
+    function pw2() { step = function (v) { if (v !== first) { first = ''; pw1('The passwords are not the same.'); return; } first = ''; return call('fx_password_set', { p_new: v }).then(function () { return call('fx_unlock', { p_password: v }); }).then(function (r) { if (r.ok) return opened(); askPw(); }); }; draw('Repeat the password: ', true); }
+    if (gate.reset) { gate.reset = false; setNew('Change the terminal password: enter a 2FA code first.'); return; }
+    step = function () { }; box.innerHTML = '<pre>' + s('d', 'Rasumi Forensics\n\nChecking...') + '</pre>';
+    (function go(n) {
+      if (window.RS_ROUTE !== ROUTE) return;
+      if (!sb()) { if (n < 40) setTimeout(function () { go(n + 1); }, 250); return; }
+      call('fx_lock_state').then(function (d) { if (st.open) return; if (!d.set) setNew('First use: choose a terminal password. Enter a 2FA code from your phone.'); else if (d.wait > 0) askPw(mins(d.wait), true); else askPw(msg); },
+        function (e) { box.innerHTML = '<pre>' + s('r', 'The lock could not be checked, so the terminal stays closed.') + '\n' + esc(e.message) + '</pre>'; });
+    })(0);
+  }
+  function opened() {
+    st.open = true; var box = $('fx-lock'); if (box) { box.innerHTML = ''; box.style.display = 'none'; }
+    if ($('fx-t')) { $('fx-t').style.display = ''; $('fx-side').style.visibility = ''; $('fx-badge').style.display = ''; }
+    touch(); head(); line();
+    return load().then(function () { if (st.kase && !st.dir.length) st.dir = ['cases', st.kase.case_no]; head(); line(); }).catch(function (e) { bad('Could not load: ' + e.message); });
+  }
+
   function exportCsv() {
     return Promise.resolve(results()).then(function (rows) {
       if (!rows.length) { info('No results in this case yet.'); return; }
@@ -256,6 +514,8 @@
     var a, c;
     busy(true);
     Promise.resolve().then(function () {
+      c = l.split(/[\s|;&<>]+/)[0].toLowerCase();
+      if (LINUX.indexOf(c) >= 0 || RO.indexOf(c) >= 0 || (/\|/.test(l) && split(l).length > 1)) return linux(l);
       a = parse(l); c = (a.w[0] || '').toLowerCase();
       var max = c === 'case' && /^open$/i.test(a.w[1] || '') ? 3 : c === 'case' || c === 'trace' ? 2 : 1;
       if (WORDS.indexOf(c) >= 0 && a.w.length > max) throw new Error('Not understood: "' + a.w[max] + '". One command per line; use quotes for text with spaces.'); if (a.w[1] && c !== 'help') a.w[1] = a.w[1].toLowerCase();
@@ -263,14 +523,16 @@
       if (c === 'timeline') return timeline(); if (c === 'export') return exportCsv();
       if (c === 'history') { st.hist.forEach(function (x, i) { put('  ' + s('d', pad(i + 1, 4)) + esc(x)); }); return; }
       if (c === 'clear') { clear(); return; }
+      if (c === 'lock' || c === 'exit') { st.q = []; setTimeout(function () { lock('Locked.'); }, 0); return; }
+      if (c === 'passwd') { st.q = []; gate.reset = true; st.open = false; setTimeout(gate, 0); return; }
       throw new Error('Command not found: ' + c + '. Type help.');
     }).catch(function (e) { bad(e && e.message || e); if (st.q.length) { warn('Stopped. ' + st.q.length + ' pasted command(s) were not run.'); st.q = []; } })
-      .then(function () { if (c !== 'clear') put(''); busy(false); if (st.q.length) exec(st.q.shift()); });
+      .then(function () { if (c !== 'clear') put(''); busy(false); if (!st.open) return; if (st.q.length) exec(st.q.shift()); });
   }
   function clear() { st.log = ''; var o = $('fx-out'); if (o) o.innerHTML = ''; }
   function busy(b) { st.busy = b; line(); }
   function line() {
-    var el = $('fx-prompt'); if (!el) return;
+    var el = $('fx-prompt'); if (!el || !st.open) return;
     var i = $('fx-in'), hide = st.busy && !st.ask;
     el.style.display = hide ? 'none' : '';
     $('fx-p1').innerHTML = st.ask ? '' : p1(); $('fx-p2').innerHTML = st.ask ? s('y', st.ask.q) : p2();
@@ -280,15 +542,21 @@
     var v = i.value, w = /(\S*)$/.exec(v)[1], pool, pre;
     if (/--pc\s+\S*$/.test(v)) { pre = w.slice(0, w.lastIndexOf(',') + 1); w = w.slice(pre.length); pool = st.pcs.map(function (p) { return p.host; }).concat('all'); }
     else if (/^--/.test(w)) { pre = ''; pool = OPTS; }
-    else { pre = ''; w = v; pool = WORDS; }
+    else if (LINUX.indexOf(v.split('|').pop().trim().split(/\s+/)[0]) >= 0 && /\s/.test(v.split('|').pop().replace(/^\s+/, ''))) {
+      var sl = w.lastIndexOf('/') + 1, dp = w.slice(0, sl), bn = w.slice(sl); st.busy = true;
+      node(path(dp ? dp.replace(/\/$/, '') || '/' : '.')).then(function (d) { st.busy = false; pick(i, v, bn, d && d.dir ? d.dir.map(function (x) { return x.n + (x.dir ? '/' : ''); }) : []); }, function () { st.busy = false; }); return;
+    } else { pre = ''; w = v; pool = WORDS.concat(LINUX); }
+    pick(i, v, w, pool);
+  }
+  function pick(i, v, w, pool) {
     var m = pool.filter(function (x) { return x.toLowerCase().indexOf(w.toLowerCase()) === 0; }); if (!m.length) return;
-    var c = m[0]; m.forEach(function (x) { while (x.toLowerCase().indexOf(c.toLowerCase()) !== 0) c = c.slice(0, -1); });
-    if (c.length > w.length || m.length === 1) i.value = v.slice(0, v.length - w.length) + (m.length === 1 ? m[0] + ' ' : c);
+    m = m.filter(function (x, k) { return m.indexOf(x) === k; }); var c = m[0]; m.forEach(function (x) { while (x.toLowerCase().indexOf(c.toLowerCase()) !== 0) c = c.slice(0, -1); });
+    if (c.length > w.length || m.length === 1) i.value = v.slice(0, v.length - w.length) + (m.length === 1 ? m[0] + (/\/$/.test(m[0]) ? '' : ' ') : c);
     else { put(p1()); put(p2() + esc(v)); put(m.map(function (x) { return s('b', x); }).join('   ')); }
   }
   function head() {
     var b = $('fx-badge'); if (b) { b.className = 'r-badge ' + (st.kase ? 'r-badge-ok' : 'r-badge-muted'); b.textContent = st.kase ? 'CASE OPEN · ' + st.kase.case_no : 'NO CASE OPEN'; }
-    var e = $('fx-exp'); if (e) e.style.display = st.kase ? '' : 'none';
+    if (!st.open) return; var e = $('fx-exp'); if (e) e.style.display = st.kase ? '' : 'none';
     var t = $('fx-title'); if (t) t.textContent = 'superadmin@rasumi: ' + cwd();
     if (!st.busy) { var p = $('fx-p1'); if (p && !st.ask) p.innerHTML = p1(); }
   }
@@ -298,8 +566,8 @@
     v.innerHTML = '<div class="r-panel" style="margin-bottom:0"><div class="r-panel-hdr"><h3><img src="assets/icons/tender/scan.webp" alt="" style="width:26px;height:26px;vertical-align:-7px;margin-right:8px">FORENSICS</h3>' +
       '<div class="r-filter-bar"><span id="fx-badge" class="r-badge r-badge-muted">NO CASE OPEN</span><button class="r-btn-sm" id="fx-exp" style="display:none"><img src="assets/icons/csv/export.webp" alt="" style="width:14px;height:14px;vertical-align:-3px;margin-right:5px">Export case</button></div></div>' +
       '<div class="fx-wrap"><div class="fx-win"><div class="fx-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><b id="fx-title"></b></div>' +
-      '<div class="fx-t" id="fx-t"><pre id="fx-out">' + st.log + '</pre><div id="fx-prompt"><div class="fx-line"><span id="fx-p1"></span></div><div class="fx-line"><span id="fx-p2"></span><input class="fx-in" id="fx-in" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div></div></div>' +
-      '<div class="fx-side"><h4>Tools</h4>' + TOOLS.map(function (t, i) { return '<div class="fx-tool" data-fxt="' + i + '"><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + '</span></div>'; }).join('') + '</div></div></div>';
+      '<div class="fx-t" id="fx-lock"></div><div class="fx-t" id="fx-t" style="display:none"><pre id="fx-out">' + st.log + '</pre><div id="fx-prompt"><div class="fx-line"><span id="fx-p1"></span></div><div class="fx-line"><span id="fx-p2"></span><input class="fx-in" id="fx-in" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div></div></div>' +
+      '<div class="fx-side" id="fx-side" style="visibility:hidden"><h4>Tools</h4>' + TOOLS.map(function (t, i) { return '<div class="fx-tool" data-fxt="' + i + '"><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + '</span></div>'; }).join('') + '</div></div></div>';
     var i = $('fx-in');
     i.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); var x = i.value; i.value = ''; exec(x); }
@@ -325,7 +593,7 @@
         var q = i.value.indexOf('""'); if (q >= 0) i.setSelectionRange(q + 1, q + 1);
       };
     });
-    head(); line();
+    head(); if (st.open) opened(); else gate();
   }
   document.addEventListener('keydown', function (e) {
     if (!e.ctrlKey || e.key.toLowerCase() !== 'c' || window.RS_ROUTE !== ROUTE || String(window.getSelection())) return;
@@ -335,13 +603,16 @@
   function open() {
     if (!st.log) put(s('d', 'Rasumi Forensics. Read only. Type help to start.') + '\n');
     render();
-    if (!st.loaded) (function go(n) { if (!sb() && n < 40) { setTimeout(function () { go(n + 1); }, 250); return; } load().catch(function (e) { bad('Could not load: ' + e.message); }); })(0);
   }
   function hook() {
     if (typeof window.rNav !== 'function' || typeof window.rSupa !== 'function') return false;
     var orig = window.rNav;
     window.rNav = function (route) {
-      if (route !== ROUTE) return orig.apply(this, arguments);
+      if (route !== ROUTE) {                               /* leaving the tab locks it (a running trace finishes first) */
+        var res = orig.apply(this, arguments);
+        if (st.open) (function off() { if (window.RS_ROUTE === ROUTE && document.getElementById('fx-t')) return; if (st.busy && !st.ask) setTimeout(off, 1000); else { if (st.ask) { var k = st.ask; st.ask = null; k.done(false); } lock(); } })();
+        return res;
+      }
       orig.apply(this, arguments);
       window.RS_ROUTE = route;
       var l = document.getElementById('r-route-name'); if (l) l.textContent = 'Forensics';
