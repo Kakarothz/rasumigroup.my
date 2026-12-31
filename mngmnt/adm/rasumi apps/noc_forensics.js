@@ -1,13 +1,13 @@
 /* noc_forensics.js: Security > Linux (30/12/2026). Super Admin only. Forensic work lives in ~/forensic.
    A terminal for incident checks. Commands: help, case, pcs, trace (webmail, mail, logon, network, usb, files), waiting, cancel,
-   timeline, report, export, history, clear.
+   timeline, report, archive, export, history, clear.
    Read only and fixed tools: what is typed here is parsed, never run as a script. Each run is recorded (fx_run_begin),
    sent as one signed FORENSIC command per PC (send-command) and comes back as an append-only result (fx_poll).
    The PC shows "Security check in progress" before anything is read (src/forensics.py + main.py in Rasumi Apps).
    Locked: the terminal opens only after its own password (fx_unlock), checked on the server for this sign-in session;
    it locks again when the tab is left, after 15 idle minutes, or with `lock`. Setting the password needs a 2FA code.
    Linux commands (ls, cat, grep ...) work on the saved cases only, inside this page. Nothing can be written or removed.
-   Database: sql/security/fx_forensics_v1.sql, fx_forensics_v2_lock.sql, fx_forensics_v3.sql. */
+   Database: sql/security/fx_forensics_v1.sql, fx_forensics_v2_lock.sql, fx_forensics_v3.sql, fx_archive_v1.sql. */
 (function () {
   'use strict';
   var ROUTE = 'r-sec-forensics';
@@ -22,6 +22,7 @@
     ['timeline', 'All results of the case, in time order', 'timeline'],
     ['report', 'Case report, print or save as PDF', 'report'],
     ['export', 'Results as CSV, with SHA-256', 'export'],
+    ['archive', 'File a closed case in CloudShare', 'archive '],
     ['case open', 'Start a case', 'case open IR-YEAR-001 --ref "" --witness ""'],
     ['case close', 'End the case', 'case close'],
     ['pcs', 'PCs that can be checked', 'pcs'],
@@ -29,7 +30,7 @@
     ['lock', 'Lock the terminal', 'lock'],
     ['help', 'All commands and options', 'help']
   ];
-  var WORDS = ['help', 'case', 'case open', 'case close', 'case status', 'pcs', 'trace', 'trace webmail', 'trace mail', 'trace logon', 'trace network', 'trace usb', 'trace files', 'waiting', 'cancel', 'timeline', 'report', 'export', 'history', 'clear', 'lock', 'exit', 'passwd'];
+  var WORDS = ['help', 'case', 'case open', 'case close', 'case status', 'pcs', 'trace', 'trace webmail', 'trace mail', 'trace logon', 'trace network', 'trace usb', 'trace files', 'waiting', 'cancel', 'timeline', 'report', 'archive', 'export', 'history', 'clear', 'lock', 'exit', 'passwd'];
   var LINUX = 'ls cd pwd tree cat less more head tail grep sort uniq wc cut sha256sum find echo whoami hostname uname date man'.split(' ');
   var RO = 'rm mv cp touch mkdir rmdir chmod chown nano vi vim tee dd ln sed truncate shred'.split(' ');
   var OPTS = ['--date', '--from', '--to', '--pc', '--wait', '--ref', '--witness'];
@@ -135,7 +136,7 @@
     put('    ' + s('o', pad('--pc NAME', 24)) + 'One PC, several with commas, or all');
     put('    ' + s('o', pad('--wait 3', 24)) + 'Offline PCs: run when they open the app, up to 3 days (1 to 7)');
     put(s('w', 'RESULTS'));
-    put(row('timeline', 'All results of the case, in time order')); put(row('report', 'Case report: print or save as PDF. Closed case: report NO')); put(row('export', 'CSV file, with SHA-256'));
+    put(row('timeline', 'All results of the case, in time order')); put(row('report', 'Case report: print or save as PDF. Closed case: report NO')); put(row('archive NO', 'File a closed case in CloudShare (case close does this by itself)')); put(row('export', 'CSV file, with SHA-256'));
     put(row('waiting / cancel', 'Checks waiting for offline PCs / cancel them'));
     put(s('w', 'LINUX') + s('d', '   read only, on the saved case files; | works, for example: cat timeline.csv | grep KAKAROTH | wc -l'));
     put(row('ls cd pwd tree find', 'Move around the case folders')); put(row('cat less head tail', 'Read a file'));
@@ -148,7 +149,8 @@
     if (sub === 'open') {
       return rpc('fx_case_open', { p_no: a.w[2] || '', p_ref: a.o.ref || '', p_witness: a.o.witness || '' }).then(function (c) { st.kase = c; st.cache = {}; st.dir = ['forensic', 'cases', c.case_no]; head(); ok('Case ' + c.case_no + ' opened. Every command is recorded.'); });
     }
-    if (sub === 'close') return rpc('fx_case_close').then(function (c) { st.kase = null; st.cache = {}; head(); if ((c.dropped || []).length) warn('Not run, still offline: ' + c.dropped.join(', ')); ok('Case ' + c.case_no + ' closed. Its files stay in ~/forensic/cases/' + c.case_no); });
+    if (sub === 'close') return rpc('fx_case_close').then(function (c) { st.kase = null; st.cache = {}; head(); if ((c.dropped || []).length) warn('Not run, still offline: ' + c.dropped.join(', ')); ok('Case ' + c.case_no + ' closed. Its files stay in ~/forensic/cases/' + c.case_no); info('Filing the report in CloudShare...');
+      return archive(c.case_no).catch(function (e) { warn('Not filed in CloudShare: ' + e.message + ' Nothing is lost. Try again later: archive ' + c.case_no); }); });
     if (sub === 'status' || !sub) {
       if (!st.kase) { info('No case is open.'); return; }
       var t = my(Date.parse(st.kase.opened_at) / 1000);
@@ -329,7 +331,7 @@
     if (p[0] === 'forensics') p[0] = 'forensic';
     return p;
   }
-  var README = ['Incident checks on company PCs. Read only.', '', '1. case open IR-2026-001 --ref "approval" --witness "name"', '2. trace webmail --date 2026-12-29 --from 14:30 --to 14:45 --pc NAME', '3. the same with: mail, logon, network, usb, files', '4. cd cases/IR-2026-001, then ls, cat, grep', '5. case close, then report IR-2026-001', ''].join('\n');
+  var README = ['Incident checks on company PCs. Read only.', '', '1. case open IR-2026-001 --ref "approval" --witness "name"', '2. trace webmail --date 2026-12-29 --from 14:30 --to 14:45 --pc NAME', '3. the same with: mail, logon, network, usb, files', '4. cd cases/IR-2026-001, then ls, cat, grep', '5. case close (files the report in CloudShare), report IR-2026-001 to print', ''].join('\n');
   /* node of a path: {dir:[{n,dir,size,t}]} or {text,t} ; null = not there */
   function node(p) {
     if (!p) return Promise.resolve(null);
@@ -570,13 +572,16 @@
     return load().then(function () { head(); line(); }).catch(function (e) { bad('Could not load: ' + e.message); });
   }
 
+  function csvAll(no, rows) {
+    var out = [['case', 'time_myt', 'device', 'source', 'event', 'account', 'detail', 'result_sha256']];
+    flat(rows).forEach(function (x) { var m = my(x.t); out.push([no, m.d + ' ' + m.t, x.host, x.tool, x.event, x.who, x.detail, x.sha]); });
+    rows.forEach(function (x) { var m = my(Date.parse(x.received_at) / 1000); out.push([no, m.d + ' ' + m.t, x.host, x.tool, 'Result received: ' + lb(x.result)[1], x.result.windows_user || '', 'window ' + my(Date.parse(x.from) / 1000).d + ' ' + hms(Date.parse(x.from) / 1000) + ' to ' + hms(Date.parse(x.to) / 1000), x.sha256]); });
+    return '\ufeff' + out.map(function (r) { return r.map(csvq).join(','); }).join('\r\n') + '\r\n';
+  }
   function exportCsv() {
     return Promise.resolve(results()).then(function (rows) {
       if (!rows.length) { info('No results in this case yet.'); return; }
-      var out = [['case', 'time_myt', 'device', 'source', 'event', 'account', 'detail', 'result_sha256']];
-      flat(rows).forEach(function (x) { var m = my(x.t); out.push([st.kase.case_no, m.d + ' ' + m.t, x.host, x.tool, x.event, x.who, x.detail, x.sha]); });
-      rows.forEach(function (x) { var m = my(Date.parse(x.received_at) / 1000); out.push([st.kase.case_no, m.d + ' ' + m.t, x.host, x.tool, 'Result received: ' + lb(x.result)[1], x.result.windows_user || '', 'window ' + my(Date.parse(x.from) / 1000).d + ' ' + hms(Date.parse(x.from) / 1000) + ' to ' + hms(Date.parse(x.to) / 1000), x.sha256]); });
-      var bytes = new TextEncoder().encode('\ufeff' + out.map(function (r) { return r.map(csvq).join(','); }).join('\r\n') + '\r\n'), name = st.kase.case_no + '_results.csv';
+      var bytes = new TextEncoder().encode(csvAll(st.kase.case_no, rows)), name = st.kase.case_no + '_results.csv';
       return crypto.subtle.digest('SHA-256', bytes).then(function (h) {
         var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
         ok(name + ' downloaded'); put('    SHA-256 ' + Array.from(new Uint8Array(h)).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''));
@@ -600,37 +605,82 @@
     '#fx-report h1{font-size:17pt;margin:0 0 2pt}#fx-report h2{font-size:12pt;margin:15pt 0 5pt;border-bottom:1.2pt solid #111;padding-bottom:2pt;break-after:avoid}#fx-report .m{color:#555;font-size:9pt}' +
     '#fx-report table{border-collapse:collapse;width:100%;font-size:9pt}#fx-report th,#fx-report td{border:.6pt solid #999;padding:3pt 5pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}#fx-report th{background:#e9e9ee;white-space:nowrap}#fx-report thead{display:table-header-group}#fx-report tr{break-inside:avoid}' +
     '#fx-report .kv th{width:32mm}#fx-report code{font:6.8pt Consolas,monospace}#fx-report ul{margin:0;padding-left:14pt}#fx-report .nw{white-space:nowrap}#fx-report .sg{display:flex;gap:14mm;margin-top:18mm;break-inside:avoid}#fx-report .sg div{flex:1;border-top:.8pt solid #111;padding-top:3pt;font-size:9pt}}';
-  function reportCmd(a) {
-    var no = (a.w[1] || (st.kase && st.kase.case_no) || '').toUpperCase(); if (!no) throw new Error('No case is open. Use: report CASE-NUMBER');
+  /* the report as plain blocks: printed here (html) and filed in CloudShare as a PDF (edge function fx-archive draws the same blocks) */
+  function reportDoc(no) {
     return Promise.all([rpc('fx_case_list'), rpc('fx_case_files', { p_no: no }), rpc('fx_case_runs', { p_no: no })]).then(function (z) {
       var c = z[0].filter(function (x) { return x.case_no === no; })[0], rows = z[1] || [], runs = z[2] || []; if (!c) throw new Error('Case not found: ' + no);
-      if (!runs.length) { info('No checks in this case yet.'); return; }
       var ev = flat(rows), pcs = [].concat.apply([], runs.map(function (r) { return r.pcs.map(function (p) { return Object.assign({ tool: r.tool }, p); }); }));
       var ans = pcs.filter(function (p) { return p.answered; }), good = ans.filter(function (p) { return p.sha_ok; }), none = pcs.filter(function (p) { return !p.answered; });
       function win(r) { var x = stamp(r.from), y = stamp(r.to); return x.slice(0, 16) + ' to ' + (y.slice(0, 10) === x.slice(0, 10) ? y.slice(11, 16) : y.slice(0, 16)); }
-      function tb(h, b, cls) { return '<table class="' + (cls || '') + '"><thead><tr>' + h.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + b.map(function (r) { return '<tr>' + r.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>'; }
-      var nw = function (t) { return '<span class="nw">' + esc(t) + '</span>'; }, now = when(Date.now() / 1000);
-      var used = Object.keys(TK).filter(function (t) { return runs.some(function (r) { return r.tool === t; }) && TK[t][1]; });
-      var h = '<h1>Forensic check report</h1><div class="m">Rasumi IT Security. Confidential: for the people handling this case only.</div><h2>Case</h2><table class="kv"><tbody>' +
-        [['Case number', no], ['Approval reference', c.ref], ['Witness', c.witness], ['Opened', stamp(c.opened_at) + ' by ' + c.opened_by], ['Closed', c.closed_at ? stamp(c.closed_at) + ' by ' + c.closed_by : 'Still open'], ['Report made', now]].map(function (x) { return '<tr><th>' + esc(x[0]) + '</th><td>' + esc(x[1]) + '</td></tr>'; }).join('') + '</tbody></table>' +
-        '<p class="m">All times are Malaysia time (UTC+8).</p><h2>Checks</h2>' +
-        tb(['Run at', 'Check', 'Time window', 'Run by', 'PCs answered'], runs.map(function (r) { return [nw(stamp(r.run_at)), esc(TK[r.tool] ? TK[r.tool][0] : r.tool), esc(win(r)), esc(r.run_by), r.pcs.filter(function (p) { return p.answered; }).length + ' of ' + r.pcs.length]; })) +
-        '<h2>Results by PC</h2>' + (rows.length ? tb(['PC', 'Check', 'Result', 'Details'], rows.map(function (x) {
-          var n = x.tool === 'webmail' ? (x.result.visits || []).length : evs(x).length, d = [n + ' event' + (n === 1 ? '' : 's') + ' in the window'].concat(extra(x), x.result.truncated ? ['only the first 300 entries are kept'] : [], x.result.errors || []);
-          var q = x.result.sources || {}; Object.keys(q).forEach(function (k) { if (!/^(read$|no events$|error)/.test(q[k])) d.push(k + ' log: ' + q[k]); });
-          return [nw(x.host) + '<br><span class="m">Windows account ' + esc(x.result.windows_user || '-') + '</span>', esc(TK[x.tool] ? TK[x.tool][0] : x.tool) + '<br><span class="m">' + esc(win(x)) + '</span>', nw(lb(x.result)[1]), '<ul>' + d.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'];
-        })) : '<p>No PC has answered yet.</p>') +
-        '<h2>Timeline</h2>' + (ev.length ? tb(['Time', 'PC', 'Event', 'Detail'], ev.slice(0, 1000).map(function (x) { return [nw(when(x.t)), nw(x.host), x.event.length < 24 ? nw(x.event) : esc(x.event), esc([x.who, x.detail].filter(Boolean).join(', '))]; })) + (ev.length > 1000 ? '<p class="m">First 1000 of ' + ev.length + ' events. The CSV export has all of them.</p>' : '') : '<p>No events in the time windows that were checked.</p>') +
-        (none.length ? '<h2>PCs without a result</h2>' + tb(['PC', 'Check', 'Reason'], none.map(function (p) { return [esc(p.host), esc(TK[p.tool] ? TK[p.tool][0] : p.tool), esc(/Unknown command|unknown tool/i.test(p.message || '') ? 'App update needed' : p.message || (p.status === 'PENDING' ? 'Offline, no answer' : 'No answer'))]; })) : '') +
-        '<h2>Limits of this check</h2><ul><li>Results identify a PC and its Windows account, not the person using it.</li><li>The checks are read only. Every PC that answered showed the notice "Security check in progress" before anything was read.</li>' + used.map(function (t) { return '<li>' + esc(TK[t][0] + ': ' + TK[t][1]) + '</li>'; }).join('') + '</ul>' +
-        '<h2>Integrity</h2><p>' + good.length + ' of ' + ans.length + ' stored results still match the SHA-256 recorded when they were received.' + (good.length < ans.length ? ' <b>Some results do not match. Do not rely on them until this is explained.</b>' : '') + '</p>' +
-        (rows.length ? tb(['Received', 'PC', 'Check', 'SHA-256'], rows.map(function (x) { return [nw(stamp(x.received_at)), nw(x.host), nw(x.tool), '<code>' + esc(x.sha256) + '</code>']; })) : '') +
-        '<div class="sg"><div>Prepared by, name, date</div><div>Witness, name, date</div><div>Reviewed by, name, date</div></div>';
-      printReport(h, 'Forensic report ' + no);
-      ok('Report ready. In the print window choose a printer or Save as PDF.'); if (good.length < ans.length) bad('Some results do not match their SHA-256. See Integrity in the report.');
-      if (!c.closed_at) info('The case is still open. Close it before the final report.');
+      function nm(t) { return TK[t] ? TK[t][0] : t; }
+      var used = Object.keys(TK).filter(function (t) { return runs.some(function (r) { return r.tool === t; }) && TK[t][1]; }), b = [];
+      function add(t, x) { b.push(Object.assign({ t: t }, x)); }
+      add('h1', { x: 'Forensic check report' }); add('m', { x: 'Rasumi IT Security. Confidential: for the people handling this case only.' });
+      add('h2', { x: 'Case' });
+      add('kv', { rows: [['Case number', no], ['Approval reference', c.ref], ['Witness', c.witness], ['Opened', stamp(c.opened_at) + ' by ' + c.opened_by], ['Closed', c.closed_at ? stamp(c.closed_at) + ' by ' + c.closed_by : 'Still open'], ['Report made', when(Date.now() / 1000)]] });
+      add('m', { x: 'All times are Malaysia time (UTC+8).' });
+      add('h2', { x: 'Checks' });
+      add('tb', { h: ['Run at', 'Check', 'Time window', 'Run by', 'PCs answered'], w: [19, 23, 24, 22, 12], rows: runs.map(function (r) { return [{ x: stamp(r.run_at), nw: 1 }, nm(r.tool), win(r), r.run_by, r.pcs.filter(function (p) { return p.answered; }).length + ' of ' + r.pcs.length]; }) });
+      add('h2', { x: 'Results by PC' });
+      if (rows.length) add('tb', { h: ['PC', 'Check', 'Result', 'Details'], w: [20, 20, 14, 46], rows: rows.map(function (x) {
+        var n = x.tool === 'webmail' ? (x.result.visits || []).length : evs(x).length, d = [n + ' event' + (n === 1 ? '' : 's') + ' in the window'].concat(extra(x), x.result.truncated ? ['only the first 300 entries are kept'] : [], x.result.errors || []);
+        var q = x.result.sources || {}; Object.keys(q).forEach(function (k) { if (!/^(read$|no events$|error)/.test(q[k])) d.push(k + ' log: ' + q[k]); });
+        return [{ x: x.host, nw: 1, m: 'Windows account ' + (x.result.windows_user || '-') }, { x: nm(x.tool), m: win(x) }, { x: lb(x.result)[1], nw: 1 }, { ul: d }];
+      }) }); else add('p', { x: 'No PC has answered yet.' });
+      add('h2', { x: 'Timeline' });
+      if (ev.length) { add('tb', { h: ['Time', 'PC', 'Event', 'Detail'], w: [19, 17, 20, 44], rows: ev.slice(0, 1000).map(function (x) { return [{ x: when(x.t), nw: 1 }, { x: x.host, nw: 1 }, { x: x.event, nw: x.event.length < 24 ? 1 : 0 }, [x.who, x.detail].filter(Boolean).join(', ')]; }) }); if (ev.length > 1000) add('m', { x: 'First 1000 of ' + ev.length + ' events. The CSV file has all of them.' }); }
+      else add('p', { x: 'No events in the time windows that were checked.' });
+      if (none.length) { add('h2', { x: 'PCs without a result' }); add('tb', { h: ['PC', 'Check', 'Reason'], w: [26, 34, 40], rows: none.map(function (p) { return [p.host, nm(p.tool), /Unknown command|unknown tool/i.test(p.message || '') ? 'App update needed' : p.message || (p.status === 'PENDING' ? 'Offline, no answer' : 'No answer')]; }) }); }
+      add('h2', { x: 'Limits of this check' });
+      add('ul', { items: ['Results identify a PC and its Windows account, not the person using it.', 'The checks are read only. Every PC that answered showed the notice "Security check in progress" before anything was read.'].concat(used.map(function (t) { return TK[t][0] + ': ' + TK[t][1]; })) });
+      add('h2', { x: 'Integrity' });
+      add('p', { x: good.length + ' of ' + ans.length + ' stored results still match the SHA-256 recorded when they were received.', b: good.length < ans.length ? 'Some results do not match. Do not rely on them until this is explained.' : '' });
+      if (rows.length) add('tb', { h: ['Received', 'PC', 'Check', 'SHA-256'], w: [19, 17, 10, 54], rows: rows.map(function (x) { return [{ x: stamp(x.received_at), nw: 1 }, { x: x.host, nw: 1 }, { x: x.tool, nw: 1 }, { x: x.sha256, code: 1 }]; }) });
+      add('sg', { items: ['Prepared by, name, date', 'Witness, name, date', 'Reviewed by, name, date'] });
+      return { c: c, rows: rows, runs: runs, blocks: b, bad: good.length < ans.length };
     });
   }
+  function docHtml(b) {
+    function cell(v) {
+      if (typeof v !== 'object') return esc(v);
+      if (v.ul) return '<ul>' + v.ul.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
+      var x = v.code ? '<code>' + esc(v.x) + '</code>' : v.nw ? '<span class="nw">' + esc(v.x) + '</span>' : esc(v.x);
+      return x + (v.m ? '<br><span class="m">' + esc(v.m) + '</span>' : '');
+    }
+    return b.map(function (k) {
+      if (k.t === 'h1' || k.t === 'h2') return '<' + k.t + '>' + esc(k.x) + '</' + k.t + '>';
+      if (k.t === 'm') return '<div class="m">' + esc(k.x) + '</div>';
+      if (k.t === 'p') return '<p>' + esc(k.x) + (k.b ? ' <b>' + esc(k.b) + '</b>' : '') + '</p>';
+      if (k.t === 'ul') return cell({ ul: k.items });
+      if (k.t === 'kv') return '<table class="kv"><tbody>' + k.rows.map(function (x) { return '<tr><th>' + esc(x[0]) + '</th><td>' + esc(x[1]) + '</td></tr>'; }).join('') + '</tbody></table>';
+      if (k.t === 'sg') return '<div class="sg">' + k.items.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') + '</div>';
+      return '<table><thead><tr>' + k.h.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + k.rows.map(function (r) { return '<tr>' + r.map(function (x) { return '<td>' + cell(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    }).join('');
+  }
+  function caseNo(a, use) { var no = (a.w[1] || (st.kase && st.kase.case_no) || '').toUpperCase(); if (!no) throw new Error('No case is open. Use: ' + use + ' CASE-NUMBER'); return no; }
+  function reportCmd(a) {
+    var no = caseNo(a, 'report');
+    return reportDoc(no).then(function (d) {
+      if (!d.runs.length) { info('No checks in this case yet.'); return; }
+      printReport(docHtml(d.blocks), 'Forensic report ' + no);
+      ok('Report ready. In the print window choose a printer or Save as PDF.'); if (d.bad) bad('Some results do not match their SHA-256. See Integrity in the report.');
+      if (!d.c.closed_at) info('The case is still open. Close it before the final report.');
+    });
+  }
+  /* closed case -> CloudShare: INTELLIGENCE TECHNOLOGY / year / MONTH / dd.mm.yyyy / case (report PDF + results CSV) */
+  function archive(no) {
+    return reportDoc(no).then(function (d) {
+      if (!d.c.closed_at) throw new Error('Close the case first: case close');
+      if (!d.runs.length) { info('No checks in this case, so there is nothing to file.'); return; }
+      return sb().functions.invoke('fx-archive', { body: { case_no: no, blocks: d.blocks, csv: csvAll(d.c.case_no, d.rows) } }).then(function (r) {
+        var x = r.error && r.error.context;
+        if (r.error) return (x && typeof x.json === 'function' ? x.json().then(function (j) { return j; }, function () { return null; }) : Promise.resolve(null)).then(function (j) { throw new Error((j && j.error) || r.error.message); });
+        if (!r.data || !r.data.ok) throw new Error((r.data && r.data.error) || 'No answer');
+        (r.data.already ? info : ok)((r.data.already ? 'Already in CloudShare: ' : 'Filed in CloudShare: ') + r.data.folder);
+      });
+    });
+  }
+  function archiveCmd(a) { return archive(caseNo(a, 'archive')); }
   function printReport(h, title) {
     var old = $('fx-report'); if (old) old.remove();
     if (!$('fx-rcss')) { var c = document.createElement('style'); c.id = 'fx-rcss'; c.textContent = RCSS; document.head.appendChild(c); }
@@ -653,11 +703,11 @@
       c = l.split(/[\s|;&<>]+/)[0].toLowerCase();
       if (LINUX.indexOf(c) >= 0 || RO.indexOf(c) >= 0 || (/\|/.test(l) && split(l).length > 1)) return linux(l);
       a = parse(l); c = (a.w[0] || '').toLowerCase();
-      var max = c === 'case' && /^open$/i.test(a.w[1] || '') ? 3 : c === 'case' || c === 'trace' || c === 'report' ? 2 : 1;
+      var max = c === 'case' && /^open$/i.test(a.w[1] || '') ? 3 : c === 'case' || c === 'trace' || c === 'report' || c === 'archive' ? 2 : 1;
       if (WORDS.indexOf(c) >= 0 && a.w.length > max) throw new Error('Not understood: "' + a.w[max] + '". One command per line; use quotes for text with spaces.'); if (a.w[1] && c !== 'help') a.w[1] = a.w[1].toLowerCase();
       if (c === 'help') return help(); if (c === 'case') return caseCmd(a); if (c === 'pcs') return pcsCmd(); if (c === 'trace') return traceCmd(a);
       if (c === 'timeline') return timeline(); if (c === 'export') return exportCsv();
-      if (c === 'report') return reportCmd(a); if (c === 'waiting') return waitingCmd(); if (c === 'cancel') return cancelCmd();
+      if (c === 'report') return reportCmd(a); if (c === 'archive') return archiveCmd(a); if (c === 'waiting') return waitingCmd(); if (c === 'cancel') return cancelCmd();
       if (c === 'history') { st.hist.forEach(function (x, i) { put('  ' + s('d', pad(i + 1, 4)) + esc(x)); }); return; }
       if (c === 'clear') { clear(); return; }
       if (c === 'lock' || c === 'exit') { st.q = []; setTimeout(function () { lock('Locked.'); }, 0); return; }

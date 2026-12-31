@@ -5,6 +5,8 @@
    Users         - users per home, groups, add user, suspend / reactivate, change groups.
    API Keys      - CloudShare API keys (create app key, revoke).
    Security      - banned IPs (unban) and recent security events from the CloudShare Shield.
+   Upload batches- (30/12/2026) every upload: CloudShare web drag-and-drop batches and Rasumi Apps automatic filing
+                   (PO Mailer, TNB, JHEV, Store, Meetings) with files sent / uploaded / failed + reason and folders auto-created.
    Activity      - every change made from this menu (cloudshare_admin_log).
    All calls go to the Supabase edge function cloudshare-admin (Super Admin JWT). It decrypts the admin key server-side and
    forwards to CloudShare /api/v1/admin/*. CloudShare stays the source of truth: if it cannot be reached nothing changes.
@@ -12,8 +14,9 @@
 (function () {
   'use strict';
   var ROUTES = { 'r-cs-overview': 'CloudShare · Overview', 'r-cs-sharing': 'CloudShare · Cross-home Sharing', 'r-cs-users': 'CloudShare · Users & Groups',
-    'r-cs-keys': 'CloudShare · API Keys', 'r-cs-security': 'CloudShare · Security', 'r-cs-activity': 'CloudShare · Activity' };
-  var st = { route: null, ov: null, grants: null, users: null, groups: null, keys: null, sec: null, log: null, err: null, keyInfo: null, appKey: null, tenant: '', q: '' };
+    'r-cs-keys': 'CloudShare · API Keys', 'r-cs-security': 'CloudShare · Security', 'r-cs-uploads': 'CloudShare · Upload batches', 'r-cs-activity': 'CloudShare · Activity' };
+  var st = { route: null, ov: null, grants: null, users: null, groups: null, keys: null, sec: null, log: null, err: null, keyInfo: null, appKey: null, tenant: '', q: '',
+    up: null, upF: { source: '', hours: 24, email: '', failed: false }, upOpen: {}, upItems: {} };
   var G = '#34d399', Y = '#fbbf24', R = '#f87171', DIM = '#6B7A8F';
 
   var CSS = '' +
@@ -27,7 +30,13 @@
     '.cs-form label{display:block;font-size:11px;color:#8b98ab;margin-bottom:4px}.cs-form .r-filter-input,.cs-form select{width:100%;box-sizing:border-box}' +
     '.cs-acts{display:flex;gap:6px;flex-wrap:wrap}.cs-danger{color:#f87171!important;border-color:rgba(248,113,113,.35)!important}' +
     '.cs-pill{display:inline-block;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(217,119,87,.14);color:var(--rc-cyan,#D97757)}' +
-    '.cs-msg{font-size:12px;margin-top:8px}.cs-tenant{display:inline-flex;gap:6px;margin-left:auto}';
+    '.cs-msg{font-size:12px;margin-top:8px}.cs-tenant{display:inline-flex;gap:6px;margin-left:auto}' +
+    '.cs-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:4px 0 14px}.cs-kpis .cs-card{padding:10px 14px}.cs-kpis b{display:block;font-size:22px;font-weight:700;margin-top:2px}' +
+    '.cs-src{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}' +
+    '.cs-src img{width:12px;height:12px}.cs-src-web{background:rgba(217,119,87,.14);color:var(--rc-cyan,#D97757)}.cs-src-app{background:rgba(52,211,153,.12);color:#34d399}' +
+    '.cs-path{max-width:460px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cs-num{text-align:right;font-variant-numeric:tabular-nums}' +
+    '.cs-det td{background:rgba(255,255,255,.02)}.cs-upf{display:flex;gap:8px;align-items:center;flex-wrap:wrap}' +
+    '@media (max-width:900px){.cs-kpis{grid-template-columns:repeat(2,1fr)}.cs-path{max-width:220px}}';
 
   function addCss() { if (document.getElementById('cs-css')) return; var s = document.createElement('style'); s.id = 'cs-css'; s.textContent = CSS; document.head.appendChild(s); }
   function esc(v) { return window.rEsc ? window.rEsc(v) : String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -350,6 +359,82 @@
   function loadSecurity() { renderSecurity(); return call('security').then(function (d) { st.sec = d; if (st.route === 'r-cs-security') renderSecurity(); }); }
   window.rCsUnban = function (ip) { ask('Unban ' + ip + '?').then(function (y) { if (y) act('unban', { ip: ip }, function () { loadSecurity(); }); }); };
 
+  /* ───────── Upload batches (30/12/2026) ───────── */
+  var UP_ST = { ok: ['UPLOADED', 'ok'], updated: ['NEW VERSION', 'ok'], skipped: ['SKIPPED', 'warn'], failed: ['FAILED', 'err'], created: ['FOLDER CREATED', 'warn'], existing: ['FOLDER', 'ok'] };
+  function srcPill(s) {
+    return s === 'app' ? '<span class="cs-src cs-src-app"><img src="assets/icons/apps/po_mailer.webp" alt="">Rasumi Apps</span>'
+      : '<span class="cs-src cs-src-web"><img src="assets/icons/admin_monitor/documents.webp" alt="">CloudShare web</span>';
+  }
+  function upItemsTable(items) {
+    if (!items) return '<div class="r-empty"><span class="r-spin"></span> Loading…</div>';
+    if (!items.length) return '<div class="cs-sub">No file list was saved for this batch.</div>';
+    return '<table class="r-table"><thead><tr><th>File</th><th>Folder</th><th>Status</th><th>Reason</th><th class="cs-num">Tries</th></tr></thead><tbody>' +
+      items.map(function (x) {
+        var m = UP_ST[x.status] || [String(x.status || '').toUpperCase(), 'warn'];
+        return '<tr><td>' + esc(x.name) + '</td><td class="cs-sub cs-path" title="' + esc(x.dir || '') + '">' + esc(x.dir || '—') + '</td><td>' + badge(m[0], m[1]) +
+          '</td><td' + (x.status === 'failed' ? ' style="color:' + R + '"' : ' class="cs-sub"') + '>' + esc(x.reason || '—') + '</td><td class="cs-num">' + (x.tries ? Number(x.tries) : '—') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function renderUploads() {
+    var v = view(); if (!v || !guard(v)) return;
+    var f = st.upF, d = st.up;
+    var sel = function (id, opts, cur) { return '<select class="r-filter-input" id="' + id + '" onchange="rCsUpFilter()">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
+    var right = '<div class="cs-upf">' + sel('cs-up-src', [['', 'All sources'], ['web', 'CloudShare web'], ['app', 'Rasumi Apps']], f.source) +
+      sel('cs-up-h', [[24, 'Last 24 hours'], [168, 'Last 7 days'], [720, 'Last 30 days']], f.hours) +
+      '<input class="r-filter-input" id="cs-up-who" placeholder="Staff e-mail or name" value="' + esc(f.email) + '" onkeydown="if(event.key===\'Enter\')rCsUpFilter()">' +
+      '<label class="cs-sub" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="cs-up-fail"' + (f.failed ? ' checked' : '') + ' onchange="rCsUpFilter()"> Failed only</label>' +
+      '<button class="r-btn-sm" onclick="rCsLoad()"><img src="assets/icons/ui2/refresh.webp" alt="" style="width:13px;height:13px;vertical-align:-2px"> Refresh</button></div>';
+    var h = '<div class="r-panel"><div class="r-panel-hdr"><h3><img src="assets/icons/admin/publish.webp" alt="" style="width:16px;height:16px;vertical-align:-2px"> CLOUDSHARE UPLOAD BATCHES</h3>' + right + '</div>';
+    if (!d) h += loading();
+    else if (!d.ok) h += errBox(d);
+    else {
+      var b = d.batches || [], sum = function (k) { return b.reduce(function (a, x) { return a + Number((x.summary || {})[k] || 0); }, 0); };
+      var failed = sum('failed'), fc = sum('foldersCreated');
+      var hl = f.hours >= 720 ? '30 days' : f.hours >= 168 ? '7 days' : '24h';
+      h += '<div class="cs-kpis"><div class="cs-card"><span class="cs-sub">Batches (' + hl + ')</span><b>' + b.length + '</b></div>' +
+        '<div class="cs-card"><span class="cs-sub">Files sent</span><b>' + sum('total').toLocaleString() + '</b></div>' +
+        '<div class="cs-card"><span class="cs-sub">Uploaded</span><b style="color:' + G + '">' + (sum('ok') + sum('updated')).toLocaleString() + '</b></div>' +
+        '<div class="cs-card"><span class="cs-sub">Failed</span><b style="color:' + (failed ? R : DIM) + '">' + failed.toLocaleString() + '</b></div>' +
+        '<div class="cs-card"><span class="cs-sub">Folders auto-created</span><b style="color:' + (fc ? Y : DIM) + '">' + fc.toLocaleString() + '</b></div></div>';
+      if (!b.length) h += '<div class="r-empty">No uploads in this period.</div>';
+      else h += '<div class="r-table-wrap"><table class="r-table"><thead><tr><th>Time</th><th>Source</th><th>Staff</th><th>Folder</th><th class="cs-num">Files</th><th class="cs-num">Uploaded</th><th class="cs-num">Failed</th><th>Result</th><th></th></tr></thead><tbody>' +
+        b.map(function (x) {
+          var s = x.summary || {}, src = x.source === 'app' ? 'app' : 'web', open = !!st.upOpen[x.id];
+          var nf = Number(s.failed || 0), folder = String(x.title || '').replace(/^(Upload|Rasumi Apps) · /, '');
+          var res = nf ? badge(nf + ' FAILED', 'err') : Number(s.total || 0) ? badge('ALL OK', 'ok') : badge('FOLDERS ONLY', 'warn');
+          var r = '<tr><td class="cs-sub" style="white-space:nowrap">' + esc(dt(x.created_at)) + '</td><td>' + srcPill(src) + '</td><td>' + esc(x.display_name || '') +
+            '<div class="cs-sub">' + esc(src === 'app' ? (x.key_name || 'Rasumi Apps') : (x.email || '')) + '</div></td><td><b>' + esc(folder) + '</b><div class="cs-sub cs-path" title="' + esc(s.path || '') + '">' + esc(s.path || '') + '</div>' +
+            (Number(s.foldersCreated || 0) ? '<div class="cs-sub" style="color:' + Y + '">' + Number(s.foldersCreated) + ' new folder(s) created</div>' : '') + '</td>' +
+            '<td class="cs-num">' + Number(s.total || 0) + '</td><td class="cs-num" style="color:' + G + '">' + (Number(s.ok || 0) + Number(s.updated || 0)) + '</td><td class="cs-num" style="color:' + (nf ? R : DIM) + '">' + nf + '</td>' +
+            '<td>' + res + '</td><td><button class="r-btn-sm" onclick="rCsUpDet(\'' + esc(x.id) + '\')">' + (open ? 'Hide' : 'Details') + '</button></td></tr>';
+          if (open) r += '<tr class="cs-det"><td colspan="9">' + upItemsTable(src === 'app' ? (x.items || []) : st.upItems[x.id]) + '</td></tr>';
+          return r;
+        }).join('') + '</tbody></table></div>';
+    }
+    v.innerHTML = h + '<div class="cs-sub" style="margin-top:8px">CloudShare web = drag-and-drop by staff (failed files are retried up to 3 times before they are listed). Rasumi Apps = automatic filing (PO Mailer, TNB, JHEV, Store invoices, Meetings), one batch per person per job (files within 10 minutes), including folders it had to create.</div></div>';
+  }
+  function loadUploads() {
+    renderUploads();
+    var f = st.upF;
+    return call('uploads', { hours: f.hours, source: f.source || undefined, email: f.email || undefined, failed: f.failed || undefined }).then(function (d) {
+      st.up = d; if (st.route === 'r-cs-uploads') renderUploads();
+    });
+  }
+  window.rCsUpFilter = function () {
+    var g = function (id) { return document.getElementById(id); };
+    st.upF = { source: (g('cs-up-src') || {}).value || '', hours: Number((g('cs-up-h') || {}).value) || 24, email: ((g('cs-up-who') || {}).value || '').trim(), failed: !!(g('cs-up-fail') || {}).checked };
+    st.up = null; st.upOpen = {}; loadUploads();
+  };
+  window.rCsUpDet = function (id) {
+    st.upOpen[id] = !st.upOpen[id];
+    var x = ((st.up && st.up.batches) || []).filter(function (b) { return b.id === id; })[0];
+    if (st.upOpen[id] && x && x.source !== 'app' && !st.upItems[id]) {
+      if (x.items) st.upItems[id] = x.items;
+      else call('upload_items', { id: id }).then(function (d) { st.upItems[id] = d && d.ok ? (d.items || []) : []; if (st.route === 'r-cs-uploads') renderUploads(); });
+    }
+    renderUploads();
+  };
+
   /* ───────── Activity ───────── */
   function renderActivity() {
     var v = view(); if (!v || !guard(v)) return;
@@ -370,7 +455,7 @@
   /* ───────── routing ───────── */
   function open(route) {
     addCss(); st.route = route;
-    ({ 'r-cs-overview': loadOverview, 'r-cs-sharing': loadSharing, 'r-cs-users': loadUsers, 'r-cs-keys': loadKeys, 'r-cs-security': loadSecurity, 'r-cs-activity': loadActivity }[route])();
+    ({ 'r-cs-overview': loadOverview, 'r-cs-sharing': loadSharing, 'r-cs-users': loadUsers, 'r-cs-keys': loadKeys, 'r-cs-security': loadSecurity, 'r-cs-uploads': loadUploads, 'r-cs-activity': loadActivity }[route])();
   }
   function hook() {
     if (typeof window.rNav !== 'function' || typeof window.rSupa !== 'function' || !window.RASUMI_SUPABASE_URL_CS) return false;

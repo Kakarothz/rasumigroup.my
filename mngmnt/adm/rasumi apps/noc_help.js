@@ -33,7 +33,7 @@
       ['Click a quick command to fill the box, pick the machine, Send.', 'Announcements show on every login screen for the hours you set.'],
       ['RUN_SCRIPT and UPDATE need the Super Admin login.']],
     'r-sec-forensics': ['Security \u00b7 Linux', 'Locked, read-only terminal. Incident checks (cd forensic): Webmail visits, mail programs, Windows sign-ins, network, USB and deleted files on a PC, in one time window.',
-      ['Opens with its own password; it locks again when you leave the tab.', 'Type help for all commands. Click a tool on the right to fill in its command.', 'Open a case first (approval reference + witness), then trace, timeline and report (print or PDF).', 'Read only. The PC shows "Security check in progress". Every command is in the Audit Trail.'],
+      ['Opens with its own password; it locks again when you leave the tab.', 'Type help for all commands. Click a tool on the right to fill in its command.', 'Open a case first (approval reference + witness), then trace, timeline and report (print or PDF).', 'Closing a case files its report in CloudShare (INTELLIGENCE TECHNOLOGY). If that fails: archive CASE-NUMBER.', 'Read only. The PC shows "Security check in progress". Every command is in the Audit Trail.'],
       ['"app update needed": that PC runs an older Rasumi Apps version.', '"Waiting": the PC is offline; it runs if the app opens within 30 minutes, or within the days given with --wait.']],
     'r-release': ['Release', 'Publish a new Rasumi Apps version, push a version to selected PCs, and see the version on every PC.',
       ['Publish New Version: version number + Google Drive download link.', 'Targeted Release: try a build on a few PCs first.'],
