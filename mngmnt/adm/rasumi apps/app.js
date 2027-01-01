@@ -7871,7 +7871,8 @@
   var _PP_TITLES = {
     ezrx: ['Zuellig Pharma (EZ Rx)', 'TNB Tender'], ezrx_fv: ['Zuellig Pharma (EZ Rx)', 'Farmasi Veteran'],
     dksh: ['DKSH', 'TNB Tender (public tracking)'], dksh_fv: ['DKSH', 'Farmasi Veteran'],
-    docushare: ['DocuShare', 'Document filing']
+    docushare: ['DocuShare', 'Document filing'],
+    zuellig_mail: ['perolehan@ company mailbox', 'Supplier invoices (Zuellig, DKSH backup) + EP Amana (LPO, SO, delivery docs)']
   };
 
   window.rPoLoadPortalStatus = function () {
@@ -8551,7 +8552,8 @@
       var GROUPS = [
         { id: 'ezrx', title: 'Zuellig Pharma (EZ Rx)' },
         { id: 'dksh', title: 'DKSH' },
-        { id: 'zuellig_mail', title: 'Zuellig invoice mailbox (company e-mail, read-only)' },
+        { id: 'zuellig_mail', title: 'perolehan@ company mailbox (GB Network e-mail, read-only)',
+          note: 'Used by every Rasumi Apps PC: supplier invoice PDFs (Zuellig: INBOX + ZP folder; DKSH: backup when the portal has none) and the EP Amana flow (Amana LPO -> EP Alert, Amana SO reply, delivery docs PSO / DO / invoice -> auto GRN + DO). Change the password here whenever the perolehan@ password is changed, then press Test.' },
         { id: 'workspace_mail', title: 'account@rasumi.com.my invoice mailbox (Google Workspace, read-only)' },
         { id: 'docushare', title: 'DocuShare' },
         { id: 'pushover', title: 'Pushover phone alerts: system alerts go here instead of WhatsApp (WhatsApp takes over if Pushover fails). ID = your User Key, password = App Token from pushover.net → Your Applications' }
@@ -8573,8 +8575,9 @@
           '<input class="r-filter-input" id="sp-pass-' + k + '" type="password" autocomplete="new-password" placeholder="' + (p.has_password ? '•••••••• (saved)' : 'Password') + '"' + (canWrite ? '' : ' disabled') + '>' +
           (canWrite ? '<div style="display:flex;gap:6px"><button class="r-btn-sm" onclick="rSaveSupplierPortal(\'' + k + '\')">Save</button>' +
             (p.portal_key === 'cloudshare' ? '<button class="r-btn-sm" id="cs-test-btn" onclick="rTestCloudShare()"' + (p.has_password ? '' : ' disabled title="Save the API key first"') + '>Test</button>' : '') +
+            (p.portal_key === 'zuellig_mail' ? '<button class="r-btn-sm" id="sp-test-zuellig_mail" onclick="rTestMailPortal(\'zuellig_mail\')"' + (p.has_password ? '' : ' disabled title="Save the password first"') + ' title="Real IMAP login from the admin PC (Rasumi Apps must be open there)">Test</button>' : '') +
             (p.portal_key === 'pushover' ? '<button class="r-btn-sm" id="po-test-btn" onclick="rTestPushover()"' + (p.has_password && p.username ? '' : ' disabled title="Save the User Key and App Token first"') + '>Test</button>' : '') + '</div>' : '') +
-          '</div><div style="margin-top:6px;font-size:12px"' + (p.portal_key === 'cloudshare' ? ' id="cs-test-st"' : '') + '>' + st + '</div></div>';
+          '</div><div style="margin-top:6px;font-size:12px"' + (p.portal_key === 'cloudshare' ? ' id="cs-test-st"' : (p.portal_key === 'zuellig_mail' ? ' id="sp-test-st-zuellig_mail"' : '')) + '>' + st + '</div></div>';
       }
       var csRow = rows.filter(function (p) { return p.portal_key === 'cloudshare'; })[0];
       window._rCsKeySaved = !!(csRow && csRow.has_password);
@@ -8586,6 +8589,7 @@
         var multi = members.length > 1;
         return '<div style="border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:12px 14px;margin-bottom:10px">' +
           '<div style="font-weight:600;margin-bottom:2px">' + esc(g.title) + '</div>' +
+          (g.note ? '<div style="font-size:11px;color:#6B7A8F;margin-bottom:4px">' + esc(g.note) + '</div>' : '') +
           members.map(function (p) { return rowHtml(p, multi); }).join('') + '</div>';
       }).join('') || '<div class="r-empty">No portals configured.</div>';
       window.rLoadDocStore();
@@ -8726,6 +8730,35 @@
     rToast(ev.data.msg || (ev.data.rasumiMailbox ? 'Invoice mailbox connected' : 'Not connected'), ev.data.rasumiMailbox ? 'success' : 'error');
     if (window.rLoadSupplierPortals) window.rLoadSupplierPortals();
   });
+
+  // Supplier portals dialog > Test for the perolehan@ mailbox: a real IMAP login run by the admin PC's Rasumi Apps
+  // (PORTAL_TEST command, same as the plug icon in PO Mailer > Portal status); the result is saved as the last login.
+  window.rTestMailPortal = function (k) {
+    if (RS.userRole !== 'superadmin') return;
+    var btn = document.getElementById('sp-test-' + k), st = document.getElementById('sp-test-st-' + k);
+    var say = function (m, c) { if (st) st.innerHTML = '<span style="color:' + (c || '#6B7A8F') + '">' + esc(m) + '</span>'; };
+    if (btn) btn.disabled = true;
+    var mach = Promise.resolve(_ppMachine);
+    if (!_ppMachine) mach = RS.supa.rpc('po_admin_portal_status', {}).then(function (r) {
+      ((r && r.data) || []).forEach(function (p) { if (p.machine) _ppMachine = p.machine; }); return _ppMachine; });
+    mach.then(function (m) {
+      if (!m) throw new Error('No admin PC reported yet: open Rasumi Apps on the admin PC first');
+      say('Testing the login on ' + (_canonHost(m) || m) + '…');
+      return rInsertCmd({ target_machine: m, type: 'PORTAL_TEST', payload: { portal_key: k }, status: 'PENDING',
+        created_at: new Date().toISOString(), created_by: RS.currentUser ? RS.currentUser.email : 'admin' }).select('id');
+    }).then(function (r) {
+      if (!r || r.error || !r.data || !r.data[0]) throw new Error((r && r.error && r.error.message) || 'could not send command');
+      var id = r.data[0].id, n = 0;
+      var iv = setInterval(function () {
+        if (++n > 30) { clearInterval(iv); if (btn) btn.disabled = false; say('Timeout: the admin PC did not answer (is Rasumi Apps open?)', '#f59e0b'); return; }
+        RS.supa.from('commands').select('status,result').eq('id', id).single().then(function (q) {
+          if (!q.data || ['EXECUTED', 'COMPLETED', 'FAILED'].indexOf(q.data.status) < 0) return;
+          clearInterval(iv); if (btn) btn.disabled = false;
+          window.rLoadSupplierPortals();          // shows the saved Last login OK / FAILED
+        });
+      }, 2000);
+    }).catch(function (e) { if (btn) btn.disabled = false; say('Test failed: ' + e.message, '#f87171'); });
+  };
 
   window.rSaveSupplierPortal = function (key) {
     if (RS.userRole !== 'superadmin') return;
