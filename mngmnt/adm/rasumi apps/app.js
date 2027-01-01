@@ -7891,9 +7891,12 @@
         var pl = poll[p.portal_key];
         var bad = (p.last_login_ok === false) || (pl && !pl.ok);
         var good = !bad && (p.last_login_ok === true || (pl && pl.ok));
-        var badge = bad ? _poBadge('r-badge-err', 'FAILED') : (good ? _poBadge('r-badge-ok', 'OK') : _poBadge('r-badge-muted', 'NOT TESTED'));
         var when = pl ? pl.checked_at : p.last_login_at;
-        var msg = (pl && !pl.ok && pl.error) ? pl.error : (p.last_login_ok === false ? p.last_login_msg : '');
+        // a login result older than 2 days says nothing about today (e.g. the password was changed since): STALE, not OK
+        var stale = good && !pl && p.last_login_at && (Date.now() - new Date(p.last_login_at).getTime() > 2 * 86400000);
+        var badge = bad ? _poBadge('r-badge-err', 'FAILED') : (stale ? _poBadge('r-badge-warn', 'NOT CHECKED') : (good ? _poBadge('r-badge-ok', 'OK') : _poBadge('r-badge-muted', 'NOT TESTED')));
+        var msg = (pl && !pl.ok && pl.error) ? pl.error : (p.last_login_ok === false ? p.last_login_msg
+          : (stale ? 'Last successful login ' + _poDt(p.last_login_at) + '. Not checked since: press Test (the latency only shows the server is up, not that the login works).' : ''));
         h += '<tr><td><strong>' + esc(t[0]) + '</strong>' + (t[1] ? '<div style="font-size:10px;color:#6B7A8F">' + esc(t[1]) + '</div>' : '') + '</td>' +
           '<td style="font-size:11px;word-break:break-all">' + esc(p.url || '—') + '</td>' +
           '<td style="white-space:nowrap">' + _poDt(when) + '</td>' +
