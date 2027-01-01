@@ -8738,11 +8738,12 @@
     var btn = document.getElementById('sp-test-' + k), st = document.getElementById('sp-test-st-' + k);
     var say = function (m, c) { if (st) st.innerHTML = '<span style="color:' + (c || '#6B7A8F') + '">' + esc(m) + '</span>'; };
     if (btn) btn.disabled = true;
-    var mach = Promise.resolve(_ppMachine);
-    if (!_ppMachine) mach = RS.supa.rpc('po_admin_portal_status', {}).then(function (r) {
-      ((r && r.data) || []).forEach(function (p) { if (p.machine) _ppMachine = p.machine; }); return _ppMachine; });
-    mach.then(function (m) {
-      if (!m) throw new Error('No admin PC reported yet: open Rasumi Apps on the admin PC first');
+    // a PC that is ONLINE now with Rasumi Apps open (the server worker MYOB-SVR01 does not run PORTAL_TEST)
+    var online = Object.values(RS.devices || {}).filter(function (d) { return d && d._status === 'online' && d.hostname && !/^MYOB-SVR/i.test(d.hostname); })
+      .map(function (d) { return d.hostname; });
+    var pick = online.indexOf(_ppMachine) >= 0 ? _ppMachine : online[0];
+    Promise.resolve(pick).then(function (m) {
+      if (!m) throw new Error('No PC with Rasumi Apps online right now: open Rasumi Apps on your PC, then press Test again');
       say('Testing the login on ' + (_canonHost(m) || m) + '…');
       return rInsertCmd({ target_machine: m, type: 'PORTAL_TEST', payload: { portal_key: k }, status: 'PENDING',
         created_at: new Date().toISOString(), created_by: RS.currentUser ? RS.currentUser.email : 'admin' }).select('id');
