@@ -14153,6 +14153,8 @@
   // Not an app: a PO Auto Email option (chip arrow) - create POs / suppliers / items in the live AutoCount books.
   // Saved inside allowed_apps like the apps, so the desktop app reads it with check_permission('AutoCount PO').
   var _AC_PO_PERM = 'AutoCount PO';
+  // PO Mailer views (01/01/2027), saved inside allowed_apps like 'AutoCount PO'; the desktop app reads them at sign-in.
+  var _PO_VIEW_BRANCH = 'PO Mailer Branch', _PO_VIEW_EP = 'PO Mailer ePerolehan';
   // Doc Assembler is HQ-only: the branch logins (fvkl / fvt / fvg / fvl / fvkk, with or without the rasumi prefix)
   // can never hold it. Also enforced in the database (trigger on users) and in the desktop app.
   var _DOC_ASSEMBLER_BLOCKED_RE = /^(rasumi)?fv(kl|kk|t|g|l)$/i;
@@ -14989,7 +14991,13 @@
           row += '<div class="rh-sp" id="uacpp_' + safeId + '" style="display:none;margin:4px 0 10px;padding:10px 12px;border:1px solid rgba(244,114,182,.45);border-radius:10px;background:rgba(244,114,182,.06)">';
           row += '<div style="font-size:12px;color:#f472b6;margin-bottom:8px"><i class="fa-solid fa-envelope-circle-check"></i> PO Mailer options</div>';
           row += '<label class="rh-tag"><input type="checkbox" id="uacpo_' + safeId + '"' + (_acPoOn ? ' checked' : '') + ' onchange="_acPoIcon(\'' + safeId + '\')"><span><i class="fa-solid fa-circle-check"></i> Create PO in AutoCount</span></label>';
-          row += '<div style="font-size:11px;color:var(--rc-text-dim,#9ca3af);margin-top:6px">Stock Alert, New PO and Special Request can create POs, suppliers and items in the live AutoCount books. Off: lists only. Saved with the user.</div></div>';
+          row += '<div style="font-size:11px;color:var(--rc-text-dim,#9ca3af);margin-top:6px">Stock Alert, New PO and Special Request can create POs, suppliers and items in the live AutoCount books. Off: lists only. Saved with the user.</div>';
+          // 01/01/2027: PO Mailer views. Neither ticked = both (older setting). Admin / BOD always see both.
+          var _poB = apps.indexOf(_PO_VIEW_BRANCH) !== -1, _poE = apps.indexOf(_PO_VIEW_EP) !== -1;
+          row += '<div style="font-size:12px;color:#f472b6;margin:12px 0 8px"><i class="fa-solid fa-table-columns"></i> PO Mailer view</div>';
+          row += '<label class="rh-tag"><input type="checkbox" id="upovb_' + safeId + '"' + (_poB ? ' checked' : '') + '><span><i class="fa-solid fa-circle-check"></i> Branch</span></label>';
+          row += '<label class="rh-tag"><input type="checkbox" id="upove_' + safeId + '"' + (_poE ? ' checked' : '') + '><span><i class="fa-solid fa-circle-check"></i> ePerolehan</span></label>';
+          row += '<div style="font-size:11px;color:var(--rc-text-dim,#9ca3af);margin-top:6px">Branch: Stock Alert, Special Request, New PO and branch POs. ePerolehan: EP Alert, EP Amana and TNB. One tick opens that view only; both ticks (or none) show Branch and ePerolehan under PO Mailer. Admin and BOD always see both.</div></div>';
         }
         // ---- Store Portal options (Store Mngmnt chip -> arrow) ----
         if (!isMaster) {
@@ -15464,6 +15472,11 @@
     });
     var _acp = document.getElementById('uacpo_' + safeId);   // PO Mailer option, only with PO Auto Email
     if (_acp && _acp.checked && apps.indexOf('PO Auto Email') !== -1) apps.push(_AC_PO_PERM);
+    var _pvb = document.getElementById('upovb_' + safeId), _pve = document.getElementById('upove_' + safeId);
+    if (apps.indexOf('PO Auto Email') !== -1) {
+      if (_pvb && _pvb.checked) apps.push(_PO_VIEW_BRANCH);
+      if (_pve && _pve.checked) apps.push(_PO_VIEW_EP);
+    }
     // 10/12/2026 (owner): the branch is the person's branch (Daily Sales, Counter, Store Mngmnt), saved whatever apps are
     // ticked. Store Mngmnt still opens only with its own tick; the branch alone gives no Store access.
     var sel = document.getElementById('ubranchsel_' + safeId);
